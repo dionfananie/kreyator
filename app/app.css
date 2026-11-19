@@ -1,16 +1,238 @@
 @import "tailwindcss" source(".");
 
 @theme {
-	--font-sans:
-		"Inter", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
-		"Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+	--font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
+	--font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+	--font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+	--color-canvas: #09090b;
+	--color-surface: #121216;
+	--color-raised: #18181d;
+	--color-hover: #1a1a22;
+	--color-line: #27272a;
+	--color-line-strong: #3f3f46;
+
+	--color-ink: #f4f4f5;
+	--color-ink-soft: #d4d4d8;
+	--color-ink-muted: #a1a1aa;
+	--color-ink-faint: #8a8a93;
+
+	--color-accent: #ff2e54;
+	--color-accent-strong: #e11d48;
+	--color-accent-deep: #be123c;
+
+	--color-info: #3b82f6;
+	--color-info-ink: #93c5fd;
+	--color-danger: #dc2626;
+	--color-danger-ink: #fca5a5;
 }
 
-html,
-body {
-	@apply bg-white dark:bg-gray-950;
-
-	@media (prefers-color-scheme: dark) {
+@layer base {
+	html {
 		color-scheme: dark;
+	}
+
+	html,
+	body {
+		min-height: 100%;
+		background-color: var(--color-canvas);
+		color: var(--color-ink);
+		font-family: var(--font-sans);
+	}
+
+	:focus-visible {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 2px;
+	}
+}
+
+.tabular-nums {
+	font-variant-numeric: tabular-nums;
+}
+
+::-webkit-scrollbar {
+	width: 6px;
+	height: 6px;
+}
+
+::-webkit-scrollbar-track {
+	background: var(--color-surface);
+}
+
+::-webkit-scrollbar-thumb {
+	background: var(--color-line);
+	border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+	background: var(--color-line-strong);
+}
+
+@media (pointer: coarse) {
+	button,
+	select,
+	input:not([type="checkbox"], [type="radio"]) {
+		min-height: 44px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}
+
+/* Template preview: camera moves run on the image, transitions on its wrapper. */
+@keyframes kz-cam-zoom-in {
+	from {
+		transform: scale(1);
+	}
+	to {
+		transform: scale(1.18);
+	}
+}
+@keyframes kz-cam-zoom-out {
+	from {
+		transform: scale(1.18);
+	}
+	to {
+		transform: scale(1);
+	}
+}
+@keyframes kz-cam-pan-left {
+	from {
+		transform: scale(1.15) translateX(4%);
+	}
+	to {
+		transform: scale(1.15) translateX(-4%);
+	}
+}
+@keyframes kz-cam-pan-right {
+	from {
+		transform: scale(1.15) translateX(-4%);
+	}
+	to {
+		transform: scale(1.15) translateX(4%);
+	}
+}
+@keyframes kz-cam-zoom-punch {
+	0% {
+		transform: scale(1);
+	}
+	18% {
+		transform: scale(1.22);
+	}
+	100% {
+		transform: scale(1.1);
+	}
+}
+@keyframes kz-cam-static {
+	from {
+		transform: none;
+	}
+	to {
+		transform: none;
+	}
+}
+@keyframes kz-in-dissolve {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+@keyframes kz-in-whip-left {
+	from {
+		transform: translateX(100%);
+	}
+	to {
+		transform: none;
+	}
+}
+@keyframes kz-in-whip-right {
+	from {
+		transform: translateX(-100%);
+	}
+	to {
+		transform: none;
+	}
+}
+@keyframes kz-in-slide-up {
+	from {
+		transform: translateY(100%);
+	}
+	to {
+		transform: none;
+	}
+}
+@keyframes kz-in-zoom-burst {
+	from {
+		transform: scale(1.6);
+		opacity: 0;
+	}
+	to {
+		transform: none;
+		opacity: 1;
+	}
+}
+@keyframes kz-in-film-flash {
+	0% {
+		filter: brightness(3);
+		opacity: 0.4;
+	}
+	100% {
+		filter: none;
+		opacity: 1;
+	}
+}
+@keyframes kz-in-glitch-slice {
+	0% {
+		clip-path: inset(0 0 70% 0);
+		transform: translateX(-6%);
+	}
+	40% {
+		clip-path: inset(40% 0 20% 0);
+		transform: translateX(5%);
+	}
+	100% {
+		clip-path: inset(0);
+		transform: none;
+	}
+}
+@keyframes kz-caption-pop {
+	0% {
+		transform: scale(0.7);
+		opacity: 0;
+	}
+	60% {
+		transform: scale(1.06);
+		opacity: 1;
+	}
+	100% {
+		transform: scale(1);
+	}
+}
+@keyframes kz-caption-slide-up {
+	from {
+		transform: translateY(40%);
+		opacity: 0;
+	}
+	to {
+		transform: none;
+		opacity: 1;
+	}
+}
+@keyframes kz-caption-fade {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
 	}
 }

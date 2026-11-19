@@ -12,7 +12,19 @@
 		"enabled": true
 	},
 	"upload_source_maps": true,
-	"vars": {
-		"VALUE_FROM_CLOUDFLARE": "Hello from Cloudflare"
-	}
+	"workflows": [
+		{
+			"name": "kreyator-content",
+			"binding": "CONTENT_WORKFLOW",
+			"class_name": "ContentWorkflow"
+		}
+	],
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "kreyator-db",
+			"database_id": "5aaf4a24-23e1-4667-9c0b-eda6f7bb6f47",
+			"migrations_dir": "migrations"
+		}
+	]
 }

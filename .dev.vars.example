@@ -1,0 +1,7 @@
+# Copy to .dev.vars (local only, never commit). Production uses `wrangler secret put`.
+BETTER_AUTH_SECRET=        # openssl rand -base64 32
+BETTER_AUTH_URL=http://localhost:4173
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+DEV_EMAIL_LOGIN=1          # local testing only: email + password sign-in on /login
+ELEVENLABS_API_KEY=        # optional: voice samples in the studio preview

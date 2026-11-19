@@ -1,5 +1,6 @@
 import {
 	isRouteErrorResponse,
+	Link,
 	Links,
 	Meta,
 	Outlet,
@@ -19,20 +20,20 @@ export const links: Route.LinksFunction = () => [
 	},
 	{
 		rel: "stylesheet",
-		href: "https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap",
+		href: "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap",
 	},
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
 	return (
-		<html lang="en">
+		<html lang="en" className="dark">
 			<head>
 				<meta charSet="utf-8" />
 				<meta name="viewport" content="width=device-width, initial-scale=1" />
 				<Meta />
 				<Links />
 			</head>
-			<body>
+			<body className="bg-canvas text-ink antialiased selection:bg-accent/30 selection:text-white">
 				{children}
 				<ScrollRestoration />
 				<Scripts />
@@ -46,15 +47,15 @@ export default function App() {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-	let message = "Oops!";
-	let details = "An unexpected error occurred.";
+	let message = "Something went wrong";
+	let details = "An unexpected error occurred. Reload the page to try again.";
 	let stack: string | undefined;
 
 	if (isRouteErrorResponse(error)) {
-		message = error.status === 404 ? "404" : "Error";
+		message = error.status === 404 ? "Page not found" : "Request failed";
 		details =
 			error.status === 404
-				? "The requested page could not be found."
+				? "This address does not match any page in Kreyator."
 				: error.statusText || details;
 	} else if (import.meta.env.DEV && error && error instanceof Error) {
 		details = error.message;
@@ -62,11 +63,19 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
 	}
 
 	return (
-		<main className="pt-16 p-4 container mx-auto">
-			<h1>{message}</h1>
-			<p>{details}</p>
+		<main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-4 p-6">
+			<h1 className="font-display text-2xl font-bold tracking-tight">
+				{message}
+			</h1>
+			<p className="text-sm text-ink-muted">{details}</p>
+			<Link
+				to="/"
+				className="inline-flex min-h-11 w-fit items-center rounded-lg bg-accent-strong px-4 text-sm font-semibold text-white transition-colors hover:bg-accent-deep"
+			>
+				Back to dashboard
+			</Link>
 			{stack && (
-				<pre className="w-full p-4 overflow-x-auto">
+				<pre className="w-full overflow-x-auto rounded-lg border border-line bg-surface p-4 text-xs text-ink-soft">
 					<code>{stack}</code>
 				</pre>
 			)}

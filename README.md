@@ -1,59 +1,57 @@
-# Welcome to React Router + Cloudflare Workers!
+# Kreyator
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/cloudflare/templates/tree/main/react-router-starter-template)
+Web app that takes a short-form video from idea to script, assets, edit and render, review, schedule and publish, in one place.
 
-![React Router Starter Template Preview](https://imagedelivery.net/wSMYJvS3Xw-n339CbDyDIA/bfdc2f85-e5c9-4c92-128b-3a6711249800/public)
+Built on React Router 7 in SSR mode, Cloudflare Workers, and D1, bundled with Rsbuild.
 
-<!-- dash-content-start -->
+## Docs
 
-A modern, production-ready template for building full-stack React applications using [React Router](https://reactrouter.com/) and the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/).
+- [PRD](docs/PRD.md): product requirements, scope, phases, open questions
+- [Use cases](docs/USE-CASES.md): actors, lifecycle, UC-01 to UC-17
+- [LLD D1](docs/LLD-D1.md): frontend and Cloudflare Workers/D1 backend
+- [Build plan](plan.md): phases, decisions still open, definition of done
+- [Phase 1 plan](plan-phase-1.md): Cloudflare D1, auth, Settings, local runner
+- [Design language](DESIGN.md): palette, type, layout rules
 
-## Features
+## Status
 
-- 🚀 Server-side rendering
-- ⚡️ Hot Module Replacement (HMR)
-- 📦 Asset bundling and optimization
-- 🔄 Data loading and mutations
-- 🔒 TypeScript by default
-- 🎉 TailwindCSS for styling
-- 📖 [React Router docs](https://reactrouter.com/)
-- 🔎 Built-in Observability to monitor your Worker
-<!-- dash-content-end -->
+Phase 1. D1 (`kreyator-db`), Google sign-in (Better Auth), `/api/v1`, and Settings saved per user are in place. Connectors run through the Kreyator runner on your own computer. Dashboard and Ideas still use sample data.
 
-## Getting Started
-
-Outside of this repo, you can start a new project with this template using [C3](https://developers.cloudflare.com/pages/get-started/c3/) (the `create-cloudflare` CLI):
+## Development
 
 ```bash
-npm create cloudflare@latest -- --template=cloudflare/templates/react-router-starter-template
+cp .dev.vars.example .dev.vars   # then fill in the values
+npm run db:migrate:local
+npm run dev                      # http://localhost:4173
 ```
 
-A live public deployment of this template is available at [https://react-router-starter-template.templates.workers.dev](https://react-router-starter-template.templates.workers.dev)
+Without `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `/login` offers only the dev email sign-in (`DEV_EMAIL_LOGIN=1`). For Google, create an OAuth client with the redirect URI `http://localhost:4173/api/auth/callback/google`.
 
-### Installation
+API smoke test (two throwaway users, cleaned up afterwards): `bash scripts/smoke-api.sh`.
 
-Install the dependencies:
+## Kreyator runner
+
+Claude, ChatGPT, and Gemini run through their own CLIs signed in with your subscription; DeepSeek, GLM, ElevenLabs, and Tebar use keys the runner stores in `~/.config/kreyator-runner` (owner-only). Nothing of that is sent to the server.
 
 ```bash
-npm install
+npm run runner -- pair <CODE> --url http://localhost:4173   # code from Settings > Connector
+npm run runner -- start                                     # keep it running
+npm run runner -- connect claude                            # or chatgpt, gemini, deepseek, glm, elevenlabs, tebar
+npm run runner -- status
 ```
 
-### Development
+"Putuskan" in Settings stops Kreyator from using a provider. It does not log you out of the vendor CLI.
 
-Start the development server with HMR:
+## Database
 
-```bash
-npm run dev
-```
-
-Your application will be available at `http://localhost:5173`.
+Migrations live in `migrations/` and are append-only. `npm run db:migrate:local` / `npm run db:migrate:remote`. The Better Auth tables (`0001_auth.sql`) come from `node scripts/gen-auth-sql.mjs`.
 
 ## Typegen
 
 Generate types for your Cloudflare bindings in `wrangler.json`:
 
 ```sh
-npm run typegen
+npm run cf-typegen
 ```
 
 ## Building for Production
@@ -74,36 +72,22 @@ npm run preview
 
 ## Deployment
 
-If you don't have a Cloudflare account, [create one here](https://dash.cloudflare.com/sign-up)! Go to your [Workers dashboard](https://dash.cloudflare.com/?to=%2F%3Aaccount%2Fworkers-and-pages) to see your [free custom Cloudflare Workers subdomain](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/) on `*.workers.dev`.
+If you don't have a Cloudflare account, [create one here](https://dash.cloudflare.com/sign-up). Your Worker gets a free `*.workers.dev` subdomain you can rename later.
 
-Once that's done, you can build your app:
+Build and deploy:
 
 ```sh
 npm run build
-```
-
-And deploy it:
-
-```sh
 npm run deploy
 ```
 
-To deploy a preview URL:
+To deploy a preview URL, then promote it after verification:
 
 ```sh
 npx wrangler versions upload
-```
-
-You can then promote a version to production after verification or roll it out progressively.
-
-```sh
 npx wrangler versions deploy
 ```
 
 ## Styling
 
-This template comes with [Tailwind CSS](https://tailwindcss.com/) already configured for a simple default starting experience. You can use whatever CSS framework you prefer.
-
----
-
-Built with ❤️ using React Router.
+Tailwind CSS v4 is wired through PostCSS. Component layer is shadcn/ui with the Aceternity registry (`@aceternity`), configured in `components.json`.

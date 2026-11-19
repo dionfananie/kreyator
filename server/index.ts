@@ -25,6 +25,9 @@ import * as serverBuild from "virtual/react-router/server-build";
 
 const requestHandler = createRequestHandler(serverBuild, import.meta.env.MODE);
 
+// Cloudflare Workflows needs the class exported from the Worker entry.
+export { ContentWorkflow } from "./workflows/content-workflow";
+
 export default {
 	fetch(request, env, ctx) {
 		return requestHandler(request, {
