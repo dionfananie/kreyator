@@ -1,5 +1,7 @@
 # Kreyator: Phase 1 Plan (Cloudflare, D1, auth, Settings, local runner)
 
+> **Superseded on 2026-11-19.** The local runner, the vendor CLIs, and the SDK-in-runner design described below were removed. Connectors now run on the server with product keys (Tebar: the user's own key, encrypted). Read this file as history; the current design is in `README.md` ("Connectors") and `plan.md`.
+
 | Field | Value |
 |---|---|
 | Parent | `plan.md` §5 Phase 1 |
@@ -14,17 +16,19 @@ Turn Settings from a simulation into real, saved state, and give every connector
 - Cloudflare: a D1 database bound to the Worker, numbered migrations applied locally and remotely.
 - Auth: Google sign-in (Better Auth), HttpOnly session cookie, every app route behind a session.
 - Settings saved to D1: AI models, connectors, project defaults, profile and account.
-- Connectors through the **Kreyator runner**, a small CLI on the user's own computer:
-  - Claude, ChatGPT, Gemini: the vendor CLI (`claude`, `codex`, `gemini`) signed in with the user's own subscription.
-  - DeepSeek, GLM, ElevenLabs, Tebar: no usable vendor CLI or OAuth, so the runner CLI stores the user's key locally (`kreyator-runner connect <provider>`).
+- Connectors through the **Kreyator runner**, a small Node program on the user's own computer. Every connector uses a key the runner stores locally (`npm run runner -- connect <provider>`). Vendor CLI logins were dropped on 2026-11-19.
+  - Claude: the Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`), which ships its own binary, so no global `claude` install. Needs an Anthropic API key.
+  - ChatGPT: the OpenAI Agents SDK (`@openai/agents`). It takes an OpenAI API key only, not a ChatGPT subscription login. Tracing is switched off.
+  - Gemini: Google AI Studio key over REST.
+  - DeepSeek, GLM, ElevenLabs, Tebar: key over REST.
 - Unchanged ("coming soon" stays as is): Notifications tab and direct posting per platform.
 
 ## 2. Why a local runner
 
 Facts checked on 2026-11-19 that rule out "everything inside the Worker":
 
-- A Cloudflare Worker cannot spawn a CLI process.
-- Anthropic does not allow third-party apps to offer Claude.ai subscription login to their users ([Agent SDK docs](https://code.claude.com/docs/en/agent-sdk/overview)). Running `claude -p` with your own login on your own machine is personal use of Claude Code.
+- A Cloudflare Worker cannot spawn a process, and the Claude Agent SDK runs a local binary, so it needs Node on a real machine.
+- Anthropic does not allow third-party apps to offer Claude.ai subscription login to their users ([Agent SDK docs](https://code.claude.com/docs/en/agent-sdk/overview)), so Kreyator uses an API key, not a login.
 - Z.ai limits the GLM Coding Plan to its supported tools, so GLM uses a regular Z.ai API key.
 - Tebar offers a REST API with Bearer API keys and an MCP server, no OAuth for third-party apps and no CLI ([docs](https://docs.tebar.app/api)).
 - DeepSeek has no official CLI.
@@ -40,8 +44,8 @@ flowchart LR
   B[Browser: Settings] -- cookie session --> W[Worker: RR7 + /api/v1]
   W --> D[(D1)]
   R[Kreyator runner on your computer] -- Bearer runner token, poll every 3s --> W
-  R --> C1[claude / codex / gemini CLI]
-  R --> C2[DeepSeek, Z.ai, ElevenLabs, Tebar REST with local keys]
+  R --> C1[Claude Agent SDK, OpenAI Agents SDK]
+  R --> C2[Gemini, DeepSeek, Z.ai, ElevenLabs, Tebar REST with local keys]
 ```
 
 - **Pairing:** Settings creates a one-time code (10 minutes). `npm run runner -- pair <code> --url <app url>` exchanges it for a runner token. D1 keeps only the SHA-256 hash of the token.
@@ -94,8 +98,8 @@ Plain Node ESM, no build step, run with `npm run runner -- <command>`. Config an
 | Command | What it does |
 |---|---|
 | `pair <code> --url <app>` | pairs this computer |
-| `connect <provider>` | Claude, ChatGPT, Gemini: runs the vendor login (`claude` / `codex login` / `gemini`). Others: asks for the key with hidden input, verifies it against the provider, saves it locally |
-| `disconnect <provider>` | Kreyator stops using the provider: deletes a stored key; for a vendor CLI it only marks it off in the runner, it never logs you out of `claude`, `codex`, or `gemini` (those logins may serve other tools) |
+| `connect <provider>` | Asks for the key with hidden input, verifies it with one real call, saves it locally only if the call works |
+| `disconnect <provider>` | Kreyator stops using the provider and the runner deletes its key |
 | `status` | table of every connector |
 | `start` | heartbeat loop, runs jobs |
 
@@ -103,15 +107,15 @@ Checks per provider:
 
 | Provider | Method | Ready when | Test |
 |---|---|---|---|
-| Claude | `claude` CLI | `claude auth status` reports signed in | `claude -p` one-word reply |
-| ChatGPT | `codex` CLI | `codex login status` exits 0 | `codex exec` one-word reply |
-| Gemini | `gemini` CLI | Google sign-in credentials present | `gemini -p` one-word reply |
+| Claude | Agent SDK, local key | key stored | `query()` one-word reply, all tools off |
+| ChatGPT | Agents SDK, local key | key stored | `run()` one-word reply |
+| Gemini | local key | key stored | `GET generativelanguage.googleapis.com/v1beta/models` |
 | DeepSeek | local key | key stored | `GET api.deepseek.com/models` |
 | GLM | local key (Z.ai) | key stored | minimal chat completion |
 | ElevenLabs | local key | key stored | `GET api.elevenlabs.io/v1/user` |
 | Tebar | local key | key stored | `GET api.tebar.app/v1/me` |
 
-Provider errors map to actions: 401 becomes "Kunci ditolak, jalankan connect lagi", missing CLI becomes the install command, timeout becomes "Coba lagi".
+Provider errors map to actions: 401 becomes "Kunci ditolak, jalankan connect lagi", 429 becomes "batas pemakaian tercapai", timeout becomes "Coba lagi".
 
 ## 7. Settings UI changes
 

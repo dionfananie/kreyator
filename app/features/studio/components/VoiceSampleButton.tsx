@@ -5,12 +5,15 @@ import { toggleSample, useSampleState } from "../voice-sample";
 interface VoiceSampleButtonProps {
 	voiceId: string;
 	name: string;
+	/** Public ElevenLabs preview clip; when set it plays directly. */
+	previewUrl?: string;
 	className?: string;
 }
 
 export function VoiceSampleButton({
 	voiceId,
 	name,
+	previewUrl,
 	className = "",
 }: VoiceSampleButtonProps) {
 	const s = useSampleState();
@@ -30,7 +33,7 @@ export function VoiceSampleButton({
 				title={status === "error" ? (s.error ?? undefined) : label}
 				onClick={(e) => {
 					e.stopPropagation();
-					void toggleSample(voiceId);
+					void toggleSample(voiceId, previewUrl);
 				}}
 				className={`inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border bg-raised transition-colors hover:border-line-strong ${
 					status === "playing"

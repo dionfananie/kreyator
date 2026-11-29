@@ -10,12 +10,12 @@ Built on React Router 7 in SSR mode, Cloudflare Workers, and D1, bundled with Rs
 - [Use cases](docs/USE-CASES.md): actors, lifecycle, UC-01 to UC-17
 - [LLD D1](docs/LLD-D1.md): frontend and Cloudflare Workers/D1 backend
 - [Build plan](plan.md): phases, decisions still open, definition of done
-- [Phase 1 plan](plan-phase-1.md): Cloudflare D1, auth, Settings, local runner
+- [Phase 1 plan](plan-phase-1.md): Cloudflare D1, auth, Settings, connectors
 - [Design language](DESIGN.md): palette, type, layout rules
 
 ## Status
 
-Phase 1. D1 (`kreyator-db`), Google sign-in (Better Auth), `/api/v1`, and Settings saved per user are in place. Connectors run through the Kreyator runner on your own computer. Dashboard and Ideas still use sample data.
+Phase 1. D1 (`kreyator-db`), Google sign-in (Better Auth), `/api/v1`, and Settings saved per user are in place. Connectors run on the server with Kreyator's own provider keys. Dashboard, Ideas, and Content Review read and write real data through `/api/v1/studio`: ideas, scripts with approval, and storyboards come from the connected LLM. With the user's ElevenLabs linked, a voice over step (TTS with timestamps) sets scene timing and subtitles; storyboards then render to a 1080x1920 MP4 with the voice in a Cloudflare Container (locally a Docker container) and are stored in R2. Publishing goes through the user's Tebar. Start Automation runs the whole chain one item at a time; Settings → Default proyek → Automation can skip script approval and publish without review.
 
 ## Development
 
@@ -27,20 +27,45 @@ npm run dev                      # http://localhost:4173
 
 Without `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `/login` offers only the dev email sign-in (`DEV_EMAIL_LOGIN=1`). For Google, create an OAuth client with the redirect URI `http://localhost:4173/api/auth/callback/google`.
 
-API smoke test (two throwaway users, cleaned up afterwards): `bash scripts/smoke-api.sh`.
+API smoke tests (throwaway users, cleaned up afterwards): `bash scripts/smoke-api.sh`; the connector and content flows run against a mock provider API with `bash scripts/smoke-mock.sh` (it backs up and restores `.dev.vars`).
 
-## Kreyator runner
+## Connectors
 
-Claude, ChatGPT, and Gemini run through their own CLIs signed in with your subscription; DeepSeek, GLM, ElevenLabs, and Tebar use keys the runner stores in `~/.config/kreyator-runner` (owner-only). Nothing of that is sent to the server.
+Connectors run on the server, not on your computer. There is no runner to install.
+
+- **Claude, ChatGPT, Gemini, DeepSeek, GLM** use Kreyator's own key, kept as a Worker secret. "Hubungkan" in Settings only switches the feature on for the user; usage counts against a quota (Phase 4). A connector whose secret is not set shows "Belum tersedia di server".
+- **Tebar** and **ElevenLabs** use the user's own account. "Hubungkan" signs in on the provider's own page with OAuth 2.1 + PKCE (like a Claude.ai plugin): Tebar through dynamic client registration, ElevenLabs through a Client ID Metadata Document (`/oauth/client-metadata.json`, the client_id is its URL). Tokens are stored AES-GCM encrypted, refreshed automatically, and never returned to the browser. "Uji" checks the token read-only against both the REST API and the provider's MCP server. Pasting an API key stays as a fallback.
+- Local ElevenLabs sign-in needs a public copy of the metadata document, because ElevenLabs cannot fetch localhost: set `ELEVENLABS_OAUTH_CLIENT_ID_URL` in `.dev.vars` to it. Production sets `PUBLIC_ORIGIN` and serves the document itself.
+
+Secrets (`wrangler secret put <NAME>`, or `.dev.vars` locally):
+
+| Name | Connector |
+|---|---|
+| `ANTHROPIC_API_KEY` | Claude |
+| `OPENAI_API_KEY` | ChatGPT |
+| `GEMINI_API_KEY` | Gemini |
+| `DEEPSEEK_API_KEY` | DeepSeek |
+| `ZAI_API_KEY` | GLM |
+| `PUBLIC_ORIGIN` | Public app origin, for the OAuth client metadata document |
+| `CONNECTOR_ENCRYPTION_KEY` | Encrypts users' own keys (Tebar). Use a long random string |
+
+Optional model overrides: `ANTHROPIC_MODEL`, `OPENAI_MODEL`, `GEMINI_MODEL`, `DEEPSEEK_MODEL`, `GLM_MODEL`. "Putuskan" in Settings removes the user's connection (and their stored Tebar key).
+
+## Render
+
+`render/` is the render service: Node 22, Chromium, ffmpeg, and the `group-c-render` module (copied from `Shared/group-c-render/module`). It turns the HTML motion piece built by `server/render/piece.ts` into an MP4, with an SSIM stills check as the quality gate.
+
+- Production: the `RenderContainer` Cloudflare Container (`standard-2`, max 2 instances, sleeps after 5 idle minutes). MP4s go to the R2 bucket `kreyator-media` (binding `MEDIA`).
+- Local: run the same image and point the dev server at it:
 
 ```bash
-npm run runner -- pair <CODE> --url http://localhost:4173   # code from Settings > Connector
-npm run runner -- start                                     # keep it running
-npm run runner -- connect claude                            # or chatgpt, gemini, deepseek, glm, elevenlabs, tebar
-npm run runner -- status
+docker build -t kreyator-render:dev render
+docker run -d --name kreyator-render --cpus=1 --memory=6g -p 8080:8080 kreyator-render:dev
+echo 'RENDER_URL=http://localhost:8080' >> .dev.vars   # then restart npm run dev
+node scripts/render-sample.mjs fast-drop /tmp/sample.mp4   # render a sample without the app
 ```
 
-"Putuskan" in Settings stops Kreyator from using a provider. It does not log you out of the vendor CLI.
+Measured locally with 1 vCPU (the `standard-2` size): a 21 s video renders in about 67 s (export 9 s, compose 52 s), SSIM stills worst 0.997.
 
 ## Database
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # API smoke test against a local dev server (needs DEV_EMAIL_LOGIN=1 in .dev.vars).
-# Creates two throwaway users and checks auth, settings revisions, runner pairing,
-# the job round trip, and that one user cannot read another user's data.
+# Creates two throwaway users and checks auth, settings revisions, connector listing,
+# and that one user cannot read another user's data.
 set -u
 BASE=${BASE:-http://localhost:4173}
 TMP=$(mktemp -d)
@@ -45,41 +45,22 @@ expect "B settings untouched" 200 "$(req "$B" GET /api/v1/settings)"
 expect "B timezone" "Asia/Jakarta" "$(field 'd.settings.timezone')"
 expect "cross-origin write blocked" 403 "$(curl -s -o /dev/null -w '%{http_code}' -b "$A" -X PATCH -H 'Content-Type: application/json' -H 'Origin: https://evil.example' --data '{"expectedRevision":1}' "$BASE/api/v1/settings")"
 
-echo "== runner pairing"
-expect "create pairing A" 201 "$(req "$A" POST /api/v1/runner-pairings)"
-CODE=$(field 'd.code')
-expect "pair with code" 201 "$(curl -s -o "$TMP/body" -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data "{\"code\":\"$CODE\",\"name\":\"smoke-runner\",\"platform\":\"test\"}" "$BASE/api/v1/runner/pair")"
-TOKEN=$(field 'd.token')
-expect "code is single use" 400 "$(curl -s -o "$TMP/body" -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data "{\"code\":\"$CODE\",\"name\":\"x\",\"platform\":\"x\"}" "$BASE/api/v1/runner/pair")"
-hb() { curl -s -o "$TMP/body" -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H "Authorization: Bearer $1" --data "$2" "$BASE/api/v1/runner/heartbeat"; }
-expect "heartbeat" 200 "$(hb "$TOKEN" '{"version":"smoke","connectors":[{"provider":"deepseek","state":"connected","detail":"smoke"}]}')"
-expect "bad runner token" 401 "$(hb krr_nope '{}')"
+echo "== connectors (server side)"
+expect "unauthenticated connectors" 401 "$(req "$TMP/none.jar" GET /api/v1/connectors)"
 expect "A connectors" 200 "$(req "$A" GET /api/v1/connectors)"
-expect "A runner online" true "$(field 'd.runners[0].online')"
-expect "A deepseek connected" connected "$(field 'd.connectors.find(c=>c.provider==="deepseek").state')"
-expect "B sees no runner" 200 "$(req "$B" GET /api/v1/connectors)"
-expect "B runner count" 0 "$(field 'd.runners.length')"
+expect "all 7 listed" 7 "$(field 'd.connectors.length')"
+expect "no runner field" undefined "$(field 'typeof d.runners')"
+expect "deepseek starts unknown" unknown "$(field 'd.connectors.find(c=>c.provider==="deepseek").state')"
+expect "claude is a product connector" product "$(field 'd.connectors.find(c=>c.provider==="claude").method')"
+expect "tebar uses the user key" user_key "$(field 'd.connectors.find(c=>c.provider==="tebar").method')"
+expect "unknown connector" 404 "$(req "$A" POST /api/v1/connectors/nope/connect)"
+expect "test before connect" 409 "$(req "$A" POST /api/v1/connectors/deepseek/test)"
+expect "removed runner route" 404 "$(req "$A" POST /api/v1/runner-pairings)"
+expect "tebar needs a key" 400 "$(req "$A" POST /api/v1/connectors/tebar/connect)"
+expect "claude takes no user key" 400 "$(req "$A" POST /api/v1/connectors/claude/connect '{"key":"sk-ant-whatever-12345"}')"
+expect "cross-origin connect blocked" 403 "$(curl -s -o /dev/null -w '%{http_code}' -b "$A" -X POST -H 'Content-Type: application/json' -H 'Origin: https://evil.example' --data '{}' "$BASE/api/v1/connectors/deepseek/connect")"
+expect "B sees no state of A" 200 "$(req "$B" GET /api/v1/connectors)"
 expect "B deepseek unknown" unknown "$(field 'd.connectors.find(c=>c.provider==="deepseek").state')"
-
-echo "== jobs"
-expect "A queues test" 202 "$(req "$A" POST /api/v1/connectors/deepseek/test)"
-JOB=$(field 'd.jobId')
-expect "unknown connector" 404 "$(req "$A" POST /api/v1/connectors/nope/test)"
-expect "B cannot read A job" 404 "$(req "$B" GET /api/v1/jobs/$JOB)"
-expect "B heartbeat-less claim" 401 "$(hb "" '{}')"
-expect "runner claims job" 200 "$(hb "$TOKEN" '{}')"
-expect "claimed job id" "$JOB" "$(field 'd.jobs[0]?.id')"
-expect "A job running" 200 "$(req "$A" GET /api/v1/jobs/$JOB)"
-expect "state running" running "$(field 'd.job.state')"
-expect "runner reports result" 200 "$(curl -s -o "$TMP/body" -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H "Authorization: Bearer $TOKEN" --data '{"ok":false,"errorCode":"KEY_REJECTED","errorMessage":"DeepSeek menolak kunci (401).","connector":{"provider":"deepseek","state":"error","detail":"401"}}' "$BASE/api/v1/runner/jobs/$JOB/result")"
-expect "A job failed" 200 "$(req "$A" GET /api/v1/jobs/$JOB)"
-expect "error code kept" KEY_REJECTED "$(field 'd.job.errorCode')"
-
-echo "== revoke"
-RID=$(req "$A" GET /api/v1/connectors >/dev/null; field 'd.runners[0].id')
-expect "B cannot revoke A runner" 404 "$(req "$B" DELETE /api/v1/runners/$RID)"
-expect "A revokes runner" 200 "$(req "$A" DELETE /api/v1/runners/$RID)"
-expect "revoked token rejected" 401 "$(hb "$TOKEN" '{}')"
 
 echo "== delete test users"
 expect "delete A" 200 "$(req "$A" POST /api/auth/delete-user '{}')"

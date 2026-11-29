@@ -1,24 +1,25 @@
-import type { ComponentType } from "react";
+import { type ComponentType, useEffect } from "react";
 import {
 	AlertTriangle,
 	BarChart3,
 	Bell,
+	BookOpen,
+	Film,
 	Check,
 	Clapperboard,
 	Cpu,
 	LayoutGrid,
 	LogOut,
 	Plug,
-	Server,
 	Trash2,
 	User,
 } from "lucide-react";
 
 import {
-	VIDEO_STYLE_TEMPLATES,
 	VO_STYLE_TEMPLATES,
 } from "../../studio/presets";
 import {
+	CONNECTOR_INFO,
 	ELEVENLABS,
 	FORMATS,
 	LLMS,
@@ -28,8 +29,11 @@ import {
 	type StepKey,
 } from "../data";
 import type { ConnectorStateView } from "../model";
-import { type Tab, useConnectorPolling, useSettings } from "../use-settings";
-import { ConfirmDialog, ConnectDialog, PairDialog } from "./dialogs";
+import { type Tab, useConnectorsLoad, useSettings } from "../use-settings";
+import { AutomationSettings } from "./AutomationSettings";
+import { ChannelKnowledgeSettings } from "./ChannelKnowledgeSettings";
+import { VideoTemplateSettings } from "./VideoTemplateSettings";
+import { ConfirmDialog, ConnectDialog } from "./dialogs";
 import {
 	Badge,
 	Meter,
@@ -44,21 +48,16 @@ import {
 	inputCls,
 	labelCls,
 } from "./ui";
+import { allVideoTemplates, useVideoTemplates } from "../../studio/video-templates";
+
+/** Connectors that sign in on the provider's own page (OAuth). */
+const OAUTH_CONNECTORS = ["tebar", "elevenlabs"];
 
 const STATE_LABEL: Record<ConnectorStateView, string> = {
 	connected: "Terhubung",
-	not_installed: "CLI belum terpasang",
 	signed_out: "Belum terhubung",
 	error: "Error",
 	unknown: "Belum terhubung",
-};
-
-const ago = (t: number | null) => {
-	if (!t) return "belum pernah";
-	const s = Math.round((Date.now() - t) / 1000);
-	if (s < 60) return `${s} detik lalu`;
-	if (s < 3600) return `${Math.round(s / 60)} menit lalu`;
-	return new Date(t).toLocaleString("id-ID");
 };
 
 const BADGES: Record<string, { initials: string; color: string }> = {
@@ -70,6 +69,8 @@ const BADGES: Record<string, { initials: string; color: string }> = {
 const TABS: [Tab, string, ComponentType<{ className?: string }>][] = [
 	["llm", "Model AI", Cpu],
 	["connector", "Connector", LayoutGrid],
+	["channel", "Channel & AI", BookOpen],
+	["templates", "Template video", Film],
 	["defaults", "Default proyek", Clapperboard],
 	["notif", "Notifikasi", Bell],
 	["account", "Profil & akun", User],
@@ -84,7 +85,32 @@ const TOAST_TONE = {
 
 export function SettingsPage({ projectCount }: { projectCount: number }) {
 	const s = useSettings();
-	useConnectorPolling();
+	useConnectorsLoad();
+	useVideoTemplates();
+
+	/**
+	 * Product connectors switch on directly. Tebar signs in on Tebar's own page
+	 * (OAuth, like a Claude.ai plugin); its API key stays as a fallback.
+	 */
+	const startConnect = (id: string) => {
+		if (OAUTH_CONNECTORS.includes(id)) window.location.assign(`/api/v1/connectors/${id}/oauth/start`);
+		else if (CONNECTOR_INFO[id]?.method === "user_key") s.openModal({ kind: "connect", id });
+		else void s.connect(id);
+	};
+
+	// Back from an OAuth sign-in: open the Connector tab and say how it went.
+	useEffect(() => {
+		const q = new URLSearchParams(window.location.search);
+		const provider = q.get("oauth");
+		if (!provider) return;
+		s.setTab("connector");
+		const name = CONNECTOR_INFO[provider]?.name ?? provider;
+		if (q.get("ok")) s.say(`${name} terhubung lewat OAuth.`);
+		else s.say(q.get("error") ?? `${name} gagal dihubungkan.`, "err");
+		window.history.replaceState(null, "", window.location.pathname);
+		void s.refreshConnectors();
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, []);
 	const { tab, setTab } = s;
 
 	const SaveButton = ({ id, onClick }: { id: string; onClick: () => void }) => (
@@ -121,7 +147,7 @@ export function SettingsPage({ projectCount }: { projectCount: number }) {
 						Settings
 					</h1>
 					<p className="mt-1 text-sm text-ink-muted">
-						Atur LLM, connector, default proyek, notifikasi, dan akun.
+						Atur LLM, connector, pengetahuan channel, default proyek, notifikasi, dan akun.
 					</p>
 				</div>
 
@@ -163,35 +189,14 @@ export function SettingsPage({ projectCount }: { projectCount: number }) {
 									Hubungkan LLM
 								</h2>
 								<p className="mt-1 max-w-2xl text-sm text-ink-muted">
-									Hubungkan satu atau beberapa LLM lewat Kreyator runner di
-									komputer kamu: Claude, ChatGPT, dan Gemini memakai login CLI
-									langgananmu, DeepSeek dan GLM memakai kunci yang disimpan
-									runner.
+									Aktifkan satu atau beberapa LLM. Kreyator memakai kunci
+									miliknya di server, kamu tidak perlu menempel kunci apa pun.
+									Pemakaian dihitung ke kuota akunmu.
 								</p>
 								{s.connectorsError && (
 									<p role="alert" className="mt-4 text-sm text-danger-ink">
 										{s.connectorsError}
 									</p>
-								)}
-								{s.connectors && !s.runnerOnline && (
-									<div
-										role="status"
-										className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface px-5 py-3 text-sm text-ink-soft"
-									>
-										<Server className="size-4 text-ink-muted" aria-hidden="true" />
-										<span className="flex-1">
-											{s.runners.length
-												? "Runner offline. Status di bawah adalah laporan terakhir."
-												: "Belum ada runner terpasang."}
-										</span>
-										<button
-											type="button"
-											onClick={() => setTab("connector")}
-											className={btnGhost}
-										>
-											Atur runner
-										</button>
-									</div>
 								)}
 								{s.connectors && !s.hasLlm && (
 									<div
@@ -316,8 +321,13 @@ export function SettingsPage({ projectCount }: { projectCount: number }) {
 												) : (
 													<>
 														<p className="text-sm text-ink-muted">
-															Hubungkan lewat {l.via}.
-															{st?.detail && st.state !== "unknown" && (
+															Aktifkan memakai {l.via}.
+															{st && !st.available && (
+																<span className="mt-1 block text-xs text-amber-300">
+																	Belum tersedia di server.
+																</span>
+															)}
+															{st?.detail && st.state === "error" && (
 																<span className="mt-1 block text-xs">
 																	{st.detail}
 																</span>
@@ -326,12 +336,15 @@ export function SettingsPage({ projectCount }: { projectCount: number }) {
 														<div className="mt-auto">
 															<button
 																type="button"
-																onClick={() =>
-																	s.openModal({ kind: "connect", id: l.id })
-																}
+																disabled={Boolean(st && !st.available) || s.busy[`on:${l.id}`]}
+																onClick={() => startConnect(l.id)}
 																className={btnPrimary}
 															>
-																<Plug className="size-4" aria-hidden="true" />
+																{s.busy[`on:${l.id}`] ? (
+																	<Spinner />
+																) : (
+																	<Plug className="size-4" aria-hidden="true" />
+																)}
 																Hubungkan
 															</button>
 														</div>
@@ -350,76 +363,8 @@ export function SettingsPage({ projectCount }: { projectCount: number }) {
 									Connector
 								</h2>
 								<p className="mt-1 text-sm text-ink-muted">
-									Runner, suara, akun media sosial lewat Tebar, dan posting
-									langsung.
+									Suara, akun media sosial lewat Tebar, dan posting langsung.
 								</p>
-
-								<div className="mt-5 rounded-xl border border-line bg-surface">
-									<div className="flex flex-wrap items-center gap-3 border-b border-line bg-raised px-4 py-3">
-										<Server className="size-4 text-ink-muted" aria-hidden="true" />
-										<span className="flex-1 text-xs font-semibold text-ink-soft">
-											Kreyator runner
-										</span>
-										<button
-											type="button"
-											disabled={s.busy.pair}
-											onClick={() => void s.pairRunner()}
-											className={btnGhost}
-										>
-											{s.busy.pair && <Spinner />}
-											{s.runners.length ? "Pasangkan komputer lain" : "Pasangkan runner"}
-										</button>
-									</div>
-									<p className="px-4 pt-3 text-xs text-ink-muted">
-										Program kecil di komputer kamu yang menjalankan CLI (claude,
-										codex, gemini) dan menyimpan kunci. Login dan kunci tidak
-										pernah dikirim ke server Kreyator.
-									</p>
-									{!s.connectors ? (
-										<p className="flex items-center gap-2 px-4 py-4 text-sm text-ink-muted">
-											<Spinner />
-											Memuat runner…
-										</p>
-									) : s.runners.length === 0 ? (
-										<p className="px-4 py-4 text-sm text-ink-soft">
-											Belum ada runner. Pasangkan satu supaya connector bisa
-											dihubungkan.
-										</p>
-									) : (
-										s.runners.map((r) => (
-											<div
-												key={r.id}
-												className="flex flex-wrap items-center gap-3 px-4 py-3"
-											>
-												<span
-													aria-hidden="true"
-													className={`size-2.5 rounded-full ${r.online ? "bg-emerald-400" : "bg-ink-faint"}`}
-												/>
-												<div className="min-w-[160px] flex-1">
-													<b className="block text-sm">{r.name}</b>
-													<span className="text-xs text-ink-muted">
-														{r.online ? "Online" : "Offline"} · {r.platform}
-														{r.version ? ` · v${r.version}` : ""} · terakhir
-														terlihat {ago(r.lastSeenAt)}
-													</span>
-												</div>
-												<button
-													type="button"
-													onClick={() =>
-														s.openModal({
-															kind: "revoke-runner",
-															id: r.id,
-															name: r.name,
-														})
-													}
-													className={btnDanger}
-												>
-													Cabut
-												</button>
-											</div>
-										))
-									)}
-								</div>
 
 								<div className="mt-4 grid gap-4 xl:grid-cols-2 2xl:grid-cols-3">
 									{[
@@ -485,7 +430,14 @@ export function SettingsPage({ projectCount }: { projectCount: number }) {
 														<b className="block text-sm">{r.name}</b>
 														<span className="text-xs text-ink-muted">
 															{r.desc}
+															{s.isConnected(r.id) && s.status(r.id)?.linkedVia === "oauth" && " · via OAuth"}
+															{s.isConnected(r.id) && s.status(r.id)?.linkedVia === "key" && " · via kunci API"}
 														</span>
+														{s.status(r.id)?.state === "error" && s.status(r.id)?.detail && (
+															<span role="alert" className="mt-0.5 block text-xs text-danger-ink">
+																{s.status(r.id)?.detail}
+															</span>
+														)}
 														{r.url && (
 															<a
 																href={r.url}
@@ -526,12 +478,21 @@ export function SettingsPage({ projectCount }: { projectCount: number }) {
 													) : (
 														<button
 															type="button"
-															onClick={() =>
-																s.openModal({ kind: "connect", id: r.id })
-															}
+															disabled={Boolean(s.status(r.id) && !s.status(r.id)?.available) || s.busy[`on:${r.id}`]}
+															title={s.status(r.id) && !s.status(r.id)?.available ? "Belum tersedia di server" : undefined}
+															onClick={() => startConnect(r.id)}
 															className={btnGhost}
 														>
 															Hubungkan
+														</button>
+													)}
+													{OAUTH_CONNECTORS.includes(r.id) && !s.isConnected(r.id) && !r.comingSoon && (
+														<button
+															type="button"
+															onClick={() => s.openModal({ kind: "connect", id: r.id })}
+															className="basis-full text-right text-xs text-ink-muted hover:text-ink hover:underline cursor-pointer"
+														>
+															atau pakai kunci API
 														</button>
 													)}
 												</div>
@@ -541,6 +502,10 @@ export function SettingsPage({ projectCount }: { projectCount: number }) {
 								</div>
 							</section>
 						)}
+
+						{tab === "channel" && <ChannelKnowledgeSettings />}
+
+						{tab === "templates" && <VideoTemplateSettings />}
 
 						{tab === "defaults" && (
 							<section className="space-y-5">
@@ -596,7 +561,7 @@ export function SettingsPage({ projectCount }: { projectCount: number }) {
 								<div className={cardCls}>
 									<span className={labelCls}>Gaya visual</span>
 									<div className="mt-2 grid max-w-3xl grid-cols-3 gap-3 sm:grid-cols-6">
-										{VIDEO_STYLE_TEMPLATES.map((t) => (
+										{allVideoTemplates().map((t) => (
 											<button
 												key={t.id}
 												type="button"
@@ -723,6 +688,7 @@ export function SettingsPage({ projectCount }: { projectCount: number }) {
 										</div>
 									))}
 								</div>
+								<AutomationSettings />
 								<div className="flex justify-end">
 									<SaveButton
 										id="defaults"
@@ -933,9 +899,8 @@ export function SettingsPage({ projectCount }: { projectCount: number }) {
 										Penggunaan
 									</h2>
 									<p className="mt-1 max-w-2xl text-sm text-ink-muted">
-										Kuota bulan ini. Generate AI memakai login dan kunci milikmu
-										lewat runner, jadi biayanya ditagih oleh penyedia
-										masing-masing.
+										Kuota bulan ini. Generate AI memakai kunci Kreyator, jadi
+										pemakaianmu dihitung ke kuota akunmu.
 									</p>
 								</div>
 								<div className="rounded-xl border border-line-strong bg-raised p-5">
@@ -999,29 +964,11 @@ export function SettingsPage({ projectCount }: { projectCount: number }) {
 					}
 				/>
 			)}
-			{m?.kind === "pair" && (
-				<PairDialog
-					key={`pair-${m.code}`}
-					code={m.code}
-					url={m.url}
-					expiresAt={m.expiresAt}
-				/>
-			)}
-			{m?.kind === "revoke-runner" && (
-				<ConfirmDialog
-					key={`revoke-${m.id}`}
-					title={`Cabut runner "${m.name}"?`}
-					body="Komputer itu tidak bisa lagi menjalankan tugas untuk akunmu. Login CLI dan kunci di komputer itu tidak dihapus."
-					confirmLabel="Cabut runner"
-					onCancel={s.closeModal}
-					onConfirm={() => s.revokeRunner(m.id)}
-				/>
-			)}
 			{m?.kind === "delete-account" && (
 				<ConfirmDialog
 					key="delete-account"
 					title="Hapus akun?"
-					body="Akun, workspace, proyek, settings, dan pairing runner dihapus permanen. Tindakan ini tidak bisa dibatalkan."
+					body="Akun, workspace, proyek, settings, dan kunci Tebar-mu dihapus permanen. Tindakan ini tidak bisa dibatalkan."
 					confirmLabel="Hapus akun"
 					onCancel={s.closeModal}
 					onConfirm={s.deleteAccount}

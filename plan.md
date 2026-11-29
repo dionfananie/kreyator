@@ -31,8 +31,9 @@ A fresh starter, not yet the product:
 - **Meta-framework** (LLD §7 open item): React Router 7 on Workers, not a plain Vite SPA and not Next.js. One Worker serves both SSR HTML and the `/api/v1` JSON API.
 - **Build tool:** Rsbuild.
 - **Backend runtime / metadata DB:** Cloudflare Workers + D1 (LLD D1).
-- **AI credentials (2026-11-19, supersedes the product-key plan for now):** connectors run through the **Kreyator runner** on the owner's computer. Claude, ChatGPT, and Gemini use their own CLIs signed in with the owner's subscription; DeepSeek, GLM, ElevenLabs, and Tebar use keys the runner stores locally. No key ever reaches the browser or the Worker. This fits personal use only: Anthropic does not allow third-party apps to offer Claude.ai login to other users, so opening Kreyator to the public needs server-side product keys (Phase 4). Details in `plan-phase-1.md`.
+- **AI credentials (2026-11-19, final):** no local runner and no vendor CLI or subscription login. Claude and ChatGPT cannot use a subscription from a web app (Anthropic does not allow third-party apps to offer Claude.ai login; the OpenAI Agents SDK takes API keys only), and the Agent SDK cannot run in a Worker. So every LLM and ElevenLabs uses a **product key** kept as a Worker secret and called over REST; "Connect" only switches the feature on for the user and meters usage against a quota (Phase 4). Tebar posts to the user's own accounts, so its key is the user's, stored AES-GCM encrypted. See README "Connectors".
 - **Auth:** Better Auth with Google sign-in, sessions in D1.
+- **Content OS architecture (2026-11-19):** adopted as the target shape, mapped onto this repo in `docs/ARCHITECTURE.md`. Hono for the new `/api/v1` content API, Drizzle (typed queries over hand-written SQL migrations) for the content tables, Zod for input and AI output, Cloudflare Workflows for long jobs. Queues stay deferred until bulk throughput needs them. The `apps/` + `packages/` split is not adopted; the same boundaries live inside `server/`.
 
 ### Decisions still open (block the phases noted)
 
@@ -41,7 +42,6 @@ A fresh starter, not yet the product:
 | Object storage + job queue | Phase 3 (assets/render) | Cloudflare R2 + Queues (confirm cost/limits in HLD) |
 | Direct social OAuth vs Tebar adapter | Phase 6 (publish) | Confirm; Tebar already works for the manual pipeline |
 | Which AI providers can be truly connected, and which stay behind a Connect button | Phase 4 (AI) | Keys are product-managed, so Connect is real OAuth only where the provider lets a third party act on the user's account. Social platforms allow that (Phase 6). LLM and TTS APIs mostly do not: their OAuth would still bill our project, so Connect there is product UX plus a per-user quota. Confirm per provider before Phase 4. |
-| D1 access: direct SQL vs typed layer | Phase 1 (first migration) | Direct prepared statements behind repositories |
 | Render runtime | Phase 5 | Not in a Worker (see §4) |
 
 ---
@@ -120,13 +120,13 @@ Durations assume a small team; platform review time is outside our control. Phas
 - [ ] Lint, format, and typecheck gates in `npm run check`; CI on GitHub.
 - [ ] **Start platform app reviews now** (TikTok Content Posting, Meta IG + FB, YouTube Data API). These are on the critical path and gate public publishing.
 
-### Phase 1: Auth, D1, Settings, local runner (see `plan-phase-1.md`)
+### Phase 1: Auth, D1, Settings, connectors (see `plan-phase-1.md`, partly superseded)
 - [x] Better Auth (Google), HttpOnly session cookie, `GET /api/v1/me`.
-- [x] D1 binding and migrations `0001_auth`, `0002_app` (`workspaces, workspace_members, channels, projects, user_settings, runners, runner_pairings, connector_status, runner_jobs`).
-- [x] Authorization boundary: every query scoped to the session user or the runner's owner; tested with two users.
+- [x] D1 binding and migrations `0001_auth`, `0002_app` (`workspaces, workspace_members, channels, projects, user_settings`; `0004_server_connectors` replaces the runner tables with `connector_status` and `connector_secrets`, `0005` adds `tested_at`).
+- [x] Authorization boundary: every query scoped to the session user or workspace; tested with two users.
 - [x] Typed API client in `app/shared/api.ts`; loading, error, and saving states in Settings.
-- [x] Settings saved per user: AI models, Connector (runner + ElevenLabs + Tebar), Project defaults, Profile and account. Notifications and direct posting stay "Coming soon"; Usage keeps sample meters until Phase 4.
-- [x] Kreyator runner CLI (`runner/`): pairing, heartbeat, connector status, test and disconnect jobs.
+- [x] Settings saved per user: AI models, Connector (LLMs, ElevenLabs, Tebar), Project defaults, Profile and account. Notifications and direct posting stay "Coming soon"; Usage keeps sample meters until Phase 4.
+- [x] Connectors on the server (`server/providers`, `server/repositories/connectors.ts`): connect, test (real call, 10 s cooldown), disconnect. The runner CLI was built and then removed on 2026-11-19.
 - [ ] Google OAuth client from the owner; production secrets and deploy.
 
 Moved to Phase 2 (needs real projects):
@@ -134,6 +134,21 @@ Moved to Phase 2 (needs real projects):
 - [ ] Projects list screen (grid/list) with status filters and counts (Draf, Sedang dibuat, Terjadwal, Tayang, Gagal), search, sort, a 9:16 preview card, live render progress, an error state with Retry, a row menu (Open, Duplicate, Rename, Delete with confirm), and an empty state. Open loads the project into the dashboard; a finished video is inserted or updated in this list automatically. This needs `projects` to carry status, progress, current step, and last error (progress/step/error derived from the active job, not stored twice).
 
 ### Phase 2: Ideation, facts, script/storyboard (D1 only, no media) (about 2 to 3 wk)
+
+Backend done (2026-11-19, `docs/ARCHITECTURE.md`; checked by `scripts/smoke-content.sh` against a mock AI):
+- [x] Migration `0003_content_pipeline`: `content_batches, scripts, assets, production_jobs`, plus `stage` on `projects` and brief fields on `channels`.
+- [x] Hono content API: channels, contents, batches, generate ideas/scripts, approve, start storyboard, retry, SSE status.
+- [x] Status machine with controlled transitions, workspace isolation, `expectedRevision`, one active job per item.
+- [x] `AIProvider` interface plus OpenRouter adapter; Zod-validated ideas, script, and storyboard.
+- [x] `ContentWorkflow` bound in `wrangler.json`; `npm run dev` runs the same code without the binding.
+- [ ] Set the provider secrets in production (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`, `ZAI_API_KEY`, `ELEVENLABS_API_KEY`, `CONNECTOR_ENCRYPTION_KEY`), then run one real generation. The Settings model picker still shows labels only; generation uses the default models in `server/providers/index.ts`.
+- [x] Studio screens on real data (2026-11-28): Ideas creates a batch and an idea job; queued ideas, Start (script, then storyboard after approval), script approval on OK, Stop (cancel), Retry, delete, and per-item styles, VO, and publish options saved to `projects.meta` (migration `0006`). Live status by polling `GET /studio` while a job runs.
+- [x] Render (2026-11-28, pulled forward from Phase 5): storyboard to HTML motion piece (`server/render/piece.ts`, one palette per video style) to silent MP4 in the `RenderContainer` Cloudflare Container (`render/`), stored in R2 `kreyator-media`; `POST /contents/:id/render`, `GET /contents/:id/video` with Range; QA gate decides `completed` or `revision_required`; Content Review plays the real MP4. Verified locally with the same image under Docker. Not deployed yet.
+- [x] Voice over and full automation (2026-11-29, pulled forward from Phase 4): `voice` job (ElevenLabs TTS with timestamps from the user's account, migration `0011`) stores the MP3 in R2 with scene seconds and word cues; render follows the voice and muxes it; `POST /contents/:id/advance` plus the chain run script → storyboard → voice → render → publish; Settings Automation card (auto approve script, auto publish accounts, TikTok privacy, YouTube made-for-kids, now or default time). Checked with the mock in `scripts/smoke-content.sh`. Not yet checked with a real ElevenLabs account: REST TTS may refuse an OAuth token, and then the item shows "use an API key".
+- [ ] Channel and batch management screens (today every batch goes to an auto-created "Channel utama").
+- [ ] Research step (`researching`, `researched`) and the fact table below.
+
+Remaining from the original list:
 - [ ] Migrations: `ideas, facts, scripts, scenes, artifacts, jobs`.
 - [ ] Ideation: `POST idea-generations` returns `202 {jobId}`; idea board (Backlog, In production, Scheduled, Published); edit, tag, vote.
 - [ ] Research and facts: claim, value, unit, period, source, date, verified; Fact/Simulation/Opinion labels; simulations store their formula.
@@ -194,7 +209,7 @@ A feature is done when its API endpoint is validated, authorized, and revisioned
 
 ## 8. Immediate next actions
 
-1. Confirm the render runner target (the Kreyator runner from Phase 1 is the natural host for the render module).
+1. Confirm the render host (a Node machine such as a VPS or Cloudflare Container; the Phase 1 runner no longer exists).
 2. Phase 0 cleanup, shadcn/Aceternity wiring, and the token port from the designer prototype.
 3. Add the D1 binding plus the first migration (`users` through `projects`) and the workspace authorization boundary.
 4. Kick off TikTok, Meta, and YouTube app reviews in parallel.

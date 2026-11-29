@@ -5,26 +5,24 @@ import {
 	CheckCircle2,
 	Clock,
 	Loader2,
-	Pencil,
 	RotateCw,
 	Send,
 	X,
 } from "lucide-react";
 
-import {
-	STOCK_MEDIA_LIBRARY,
-	VIDEO_STYLE_TEMPLATES,
-	VO_STYLE_TEMPLATES,
-} from "../presets";
+import { VO_STYLE_TEMPLATES } from "../presets";
 import { getSceneTimelineLayout } from "../timeline";
 import type { ContentItem, ContentItemStatus, PublishKit } from "../types";
 import { RenderedPreview } from "./RenderedPreview";
+import { CaptionField, CoverPicker, ScriptPanel, VoiceOverPanel } from "./ReviewPanels";
 import { ScheduleDialog, formatSchedule } from "./ScheduleDialog";
+import { allVideoTemplates, useVideoTemplates } from "../video-templates";
 
 type Filter = "all" | "rendered" | "scheduled" | "published";
 
 const STATUS_LABELS: Record<ContentItemStatus, string> = {
 	queued: "Idea Queued",
+	script_review: "Script Review",
 	storyboard_ready: "Storyboard Ready",
 	voiceover_ready: "Voiceover Ready",
 	rendered: "MP4 Ready",
@@ -38,6 +36,7 @@ const STATUS_RANK: Record<ContentItemStatus, number> = {
 	scheduled: 1,
 	published: 2,
 	queued: 3,
+	script_review: 3,
 	storyboard_ready: 4,
 	voiceover_ready: 5,
 	error: 6,
@@ -60,6 +59,18 @@ interface ContentReviewProps {
 	onSchedulePublishItems: (ids: string[], iso: string) => void;
 	onRequestChanges: (id: string) => void;
 	onGoToDashboard: () => void;
+	/** Item opened from the Workflow Overview: shown even without an MP4, scrolled to and highlighted. */
+	focusId?: string | null;
+	onGenerateCaption: (id: string) => Promise<string | null>;
+	onSaveScript: (id: string, script: { hook: string; body: string; cta: string }) => Promise<string | null>;
+	onRewriteScript: (id: string, prompt?: string) => void;
+	onApproveAndRebuild: (id: string) => void;
+	onSetCoverTime: (id: string, sec: number | null) => void;
+	onOpenVoiceStyle: (item: ContentItem) => void;
+	onRegenerateVoice: (id: string) => void;
+	onSelectVoiceTake: (id: string, takeId: string) => void;
+	onRerender: (id: string) => void;
+	voiceNameOf: (voiceId: string) => string | undefined;
 }
 
 function HashtagEditor({
@@ -125,6 +136,17 @@ function HashtagEditor({
 	);
 }
 
+/** A finished, current video with nothing running: the only state the server lets publish. */
+const publishable = (item: ContentItem) =>
+	Boolean(item.renderedMp4) && !item.activeKind && (item.status === "rendered" || item.status === "scheduled");
+
+function notPublishableReason(item: ContentItem) {
+	if (item.status === "published") return "Sudah dipublish.";
+	if (item.activeKind) return "Tunggu proses yang sedang berjalan selesai.";
+	if (item.status === "script_review") return "Naskah berubah: setujui dan buat ulang videonya dulu.";
+	return "Render videonya dulu.";
+}
+
 function StatusChip({ status }: { status: ContentItemStatus }) {
 	const styles: Record<string, string> = {
 		published: "border-accent/40 bg-accent/10 text-accent",
@@ -156,8 +178,33 @@ export function ContentReview({
 	onSchedulePublishItems,
 	onRequestChanges,
 	onGoToDashboard,
+	focusId = null,
+	onGenerateCaption,
+	onSaveScript,
+	onRewriteScript,
+	onApproveAndRebuild,
+	onSetCoverTime,
+	onOpenVoiceStyle,
+	onRegenerateVoice,
+	onSelectVoiceTake,
+	onRerender,
+	voiceNameOf,
 }: ContentReviewProps) {
 	const [filter, setFilter] = useState<Filter>("all");
+	useVideoTemplates();
+	const focusItem = focusId ? items.find((i) => i.id === focusId) ?? null : null;
+
+	// Show the opened item even when another filter was active, then bring it into view.
+	useEffect(() => {
+		if (!focusId) return;
+		setFilter("all");
+		const t = setTimeout(() => {
+			document
+				.getElementById(`review-${focusId}`)
+				?.scrollIntoView({ behavior: "smooth", block: "center" });
+		}, 60);
+		return () => clearTimeout(t);
+	}, [focusId]);
 	const [selected, setSelected] = useState<Set<string>>(new Set());
 	const [scheduleTarget, setScheduleTarget] = useState<{
 		ids: string[];
@@ -166,8 +213,8 @@ export function ContentReview({
 	} | null>(null);
 
 	const reviewable = useMemo(
-		() => items.filter((i) => i.renderedMp4 !== null),
-		[items],
+() => items.filter((i) => i.renderedMp4 !== null || i.activeKind === "render" || i.id === focusId),
+		[items, focusId],
 	);
 
 	useEffect(() => {
@@ -343,6 +390,29 @@ export function ContentReview({
 					</div>
 				)}
 
+				{focusItem && !focusItem.renderedMp4 && (
+					<div
+						role="status"
+						className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-100"
+					>
+						<span className="flex-1 min-w-[220px]">
+							<b>{focusItem.title}</b> belum punya video.{" "}
+							{focusItem.activeStep
+								? `Sedang diproses: ${focusItem.activeStep.toLowerCase()}.`
+								: focusItem.status === "script_review" && !focusItem.scriptApproved
+									? "Naskahnya menunggu persetujuan di Workflow Overview."
+									: "Lanjutkan sampai render di Workflow Overview, lalu videonya muncul di sini."}
+						</span>
+						<button
+							type="button"
+							onClick={onGoToDashboard}
+							className="inline-flex min-h-9 items-center rounded-md border border-amber-300/60 bg-raised px-3 text-xs font-semibold text-ink hover:border-amber-200 cursor-pointer"
+						>
+							Ke Workflow Overview
+						</button>
+					</div>
+				)}
+
 				{filtered.length === 0 ? (
 					<div className="rounded-xl border border-line bg-surface p-12 text-center space-y-3">
 						<p className="text-sm font-medium text-ink-soft">
@@ -369,8 +439,8 @@ export function ContentReview({
 					<div className="space-y-4">
 						{filtered.map((item) => {
 							const template =
-								VIDEO_STYLE_TEMPLATES.find((s) => s.id === item.styleId) ??
-								VIDEO_STYLE_TEMPLATES[0];
+								allVideoTemplates().find((s) => s.id === item.styleId) ??
+								allVideoTemplates()[0];
 							const vo =
 								VO_STYLE_TEMPLATES.find((v) => v.id === item.voStyleId) ??
 								VO_STYLE_TEMPLATES[0];
@@ -383,14 +453,20 @@ export function ContentReview({
 							return (
 								<article
 									key={item.id}
-									className={`rounded-xl border bg-surface overflow-hidden transition-colors ${
-										isChecked ? "border-accent" : "border-line"
+									id={`review-${item.id}`}
+									aria-current={item.id === focusId ? "true" : undefined}
+									className={`scroll-mt-24 rounded-xl border bg-surface overflow-hidden transition-colors ${
+										item.id === focusId
+											? "border-accent ring-2 ring-accent/40"
+											: isChecked
+												? "border-accent"
+												: "border-line"
 									}`}
 								>
 									<div className="flex flex-col lg:flex-row">
 										{/* Preview column */}
-										<div className="w-full lg:w-60 shrink-0 border-b lg:border-b-0 lg:border-r border-line bg-raised p-4">
-											<div className="mx-auto max-w-[200px]">
+<div className="w-full lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-line bg-raised p-4">
+<div className="mx-auto max-w-[224px]">
 												<RenderedPreview item={item} template={template} />
 												<p className="mt-2 text-center font-mono text-[11px] tabular-nums text-ink-muted">
 													{durationSec.toFixed(1)}s · 1080p · {template.name}
@@ -421,131 +497,55 @@ export function ContentReview({
 														“{item.hookLine}”
 													</p>
 													<p className="mt-1 text-[11px] font-mono text-ink-faint">
-														{template.name} · {vo.name} · {item.voiceName}
+{template.name} · {vo.name}
+														{item.voiceName ? ` · ${item.voiceName}` : ""}
 													</p>
 												</div>
 												<div className="flex items-center gap-2">
-													<StatusChip status={item.status} />
+													{item.activeKind === "render" || item.activeKind === "voice" ? (
+														<span className="inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent/10 px-2.5 py-1 text-[11px] font-medium text-accent">
+															<Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+															{item.activeKind === "render" ? "Merender…" : "Membuat voice over…"}
+														</span>
+													) : (
+														<StatusChip status={item.status} />
+													)}
 												</div>
 											</div>
 
-											{/* Caption */}
+											<ScriptPanel
+												item={item}
+												busy={busy}
+												onSave={onSaveScript}
+												onRegenerate={onRewriteScript}
+												onApproveAndRebuild={onApproveAndRebuild}
+											/>
+
+											<CaptionField
+												item={item}
+												onChange={(captionCopy) => onUpdatePublishKit(item.id, { captionCopy })}
+												onGenerate={onGenerateCaption}
+											/>
+
 											<div>
-												<label
-													htmlFor={`caption-${item.id}`}
-													className="text-[11px] font-medium text-ink-muted"
-												>
-													Caption
-												</label>
-												<textarea
-													id={`caption-${item.id}`}
-													value={item.publishKit.captionCopy}
-													onChange={(e) =>
-														onUpdatePublishKit(item.id, {
-															captionCopy: e.target.value,
-														})
-													}
-													rows={2}
-													className="mt-1 w-full rounded-lg border border-line bg-raised px-3 py-2 text-xs text-ink placeholder-ink-faint focus:border-accent focus:outline-none resize-y"
+												<p className="text-[11px] font-medium text-ink-muted">Hashtags</p>
+												<HashtagEditor
+													hashtags={item.publishKit.hashtags}
+													onChange={(tags) => onUpdatePublishKit(item.id, { hashtags: tags })}
 												/>
 											</div>
 
-											{/* Hashtags + pinned comment */}
-											<div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-												<div>
-													<p className="text-[11px] font-medium text-ink-muted">
-														Hashtags
-													</p>
-													<HashtagEditor
-														hashtags={item.publishKit.hashtags}
-														onChange={(tags) =>
-															onUpdatePublishKit(item.id, {
-																hashtags: tags,
-															})
-														}
-													/>
-												</div>
-												<div>
-													<label
-														htmlFor={`comment-${item.id}`}
-														className="text-[11px] font-medium text-ink-muted"
-													>
-														Pinned comment
-													</label>
-													<textarea
-														id={`comment-${item.id}`}
-														value={item.publishKit.pinnedComment}
-														onChange={(e) =>
-															onUpdatePublishKit(item.id, {
-																pinnedComment: e.target.value,
-															})
-														}
-														rows={2}
-														className="mt-1 w-full rounded-lg border border-line bg-raised px-3 py-2 text-xs text-ink placeholder-ink-faint focus:border-accent focus:outline-none resize-y"
-													/>
-												</div>
-											</div>
-
-											{/* Cover */}
-											<div>
-												<div className="flex flex-wrap items-center justify-between gap-2">
-													<p className="text-[11px] font-medium text-ink-muted">
-														Cover
-													</p>
-													<Pencil className="size-3.5 text-ink-faint" aria-hidden="true" />
-												</div>
-												<div className="mt-1.5 flex flex-wrap items-center gap-3">
-													<img
-														src={item.publishKit.coverImageUrl}
-														alt=""
-														width={64}
-														height={36}
-														className="h-9 w-16 rounded border border-line object-cover"
-													/>
-													<input
-														type="text"
-														aria-label="Cover title"
-														value={item.publishKit.coverTitle}
-														onChange={(e) =>
-															onUpdatePublishKit(item.id, {
-																coverTitle: e.target.value,
-															})
-														}
-														className="min-w-0 flex-1 rounded-lg border border-line bg-raised px-3 py-2 text-xs text-ink placeholder-ink-faint focus:border-accent focus:outline-none"
-													/>
-												</div>
-												<div className="mt-2 flex flex-wrap items-center gap-1.5">
-													{STOCK_MEDIA_LIBRARY.map((media) => {
-														const active =
-															item.publishKit.coverImageUrl === media.url;
-														return (
-															<button
-																key={media.id}
-																type="button"
-																title={media.label}
-																aria-pressed={active}
-																onClick={() =>
-																	onUpdatePublishKit(item.id, {
-																		coverImageUrl: media.url,
-																	})
-																}
-																className={`overflow-hidden rounded border ${
-																	active
-																		? "border-accent"
-																		: "border-line hover:border-line-strong"
-																} cursor-pointer`}
-															>
-																<img
-																	src={media.url}
-																	alt={media.label}
-																	width={44}
-																	height={44}
-																	className="size-11 object-cover"
-																/>
-															</button>
-														);
-													})}
-												</div>
+											<div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+												<VoiceOverPanel
+													item={item}
+													busy={busy}
+													voiceNameOf={voiceNameOf}
+													onOpenVoiceStyle={onOpenVoiceStyle}
+													onRegenerate={onRegenerateVoice}
+													onSelect={onSelectVoiceTake}
+													onRerender={onRerender}
+												/>
+												<CoverPicker item={item} onSet={onSetCoverTime} />
 											</div>
 
 											{/* Actions */}
@@ -585,7 +585,8 @@ export function ContentReview({
 													)}
 													<button
 														type="button"
-														disabled={busy || item.status === "published"}
+														disabled={busy || !publishable(item)}
+														title={publishable(item) ? undefined : notPublishableReason(item)}
 														onClick={() =>
 															setScheduleTarget({
 																ids: [item.id],
@@ -600,7 +601,8 @@ export function ContentReview({
 													</button>
 													<button
 														type="button"
-														disabled={busy || item.status === "published"}
+														disabled={busy || !publishable(item)}
+														title={publishable(item) ? undefined : notPublishableReason(item)}
 														onClick={() => onPublishItem(item.id)}
 														className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-accent-strong hover:bg-accent-deep disabled:opacity-40 px-4 text-xs font-semibold text-white transition-colors cursor-pointer"
 													>

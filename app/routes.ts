@@ -13,24 +13,16 @@ export default [
 		route("settings", "routes/settings.tsx"),
 	]),
 	route("login", "routes/login.tsx"),
+	// Public OAuth client metadata (ElevenLabs reads it to identify Kreyator).
+	route("oauth/client-metadata.json", "routes/oauth.client-metadata.ts"),
 
 	// Auth (Better Auth) and the JSON API.
 	route("api/auth/*", "routes/api.auth.ts"),
 	route("api/v1/me", "routes/api.v1.me.ts"),
 	route("api/v1/settings", "routes/api.v1.settings.ts"),
-	route("api/v1/connectors", "routes/api.v1.connectors.ts"),
-	route("api/v1/connectors/:provider/:op", "routes/api.v1.connector-op.ts"),
-	route("api/v1/runner-pairings", "routes/api.v1.runner-pairings.ts"),
-	route("api/v1/runners/:id", "routes/api.v1.runners.ts"),
-	route("api/v1/jobs/:id", "routes/api.v1.jobs.ts"),
 
-	// Called by the Kreyator runner CLI (Bearer runner token).
-	route("api/v1/runner/pair", "routes/api.v1.runner.pair.ts"),
-	route("api/v1/runner/heartbeat", "routes/api.v1.runner.heartbeat.ts"),
-	route("api/v1/runner/jobs/:id/result", "routes/api.v1.runner.job-result.ts"),
-
-	// Content pipeline API (Hono): channels, contents, batches, production.
+	// Everything else under /api/v1 is the Hono API: connectors, channels,
+	// contents, batches, production.
 	route("api/v1/*", "routes/api.v1.catchall.ts"),
 
-	route("api/voice-sample/:voiceId", "routes/api.voice-sample.ts"),
 ] satisfies RouteConfig;

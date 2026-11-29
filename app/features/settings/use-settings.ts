@@ -9,11 +9,10 @@ import {
 
 import { authClient } from "../../shared/auth-client";
 import { ApiRequestError, api } from "../../shared/api";
-import { LLMS, STEP_NAME, sleep } from "./data";
+import { LLMS, STEP_NAME } from "./data";
 import {
 	type ConnectorView,
 	type ConnectorsResponse,
-	type JobView,
 	type LlmId,
 	type LlmPrefs,
 	type ProjectDefaults,
@@ -23,19 +22,17 @@ import {
 	tzShort,
 } from "./model";
 
-// Settings backed by /api/v1. Connector state comes from the Kreyator runner;
-// the browser never holds a provider key or token.
+// Settings backed by /api/v1. Connectors run on the server; the browser never
+// reads a provider key back (it only sends the user's own Tebar key once).
 
 export type Modal =
 	| { kind: "connect"; id: string }
-	| { kind: "pair"; code: string; url: string; expiresAt: number }
-	| { kind: "revoke-runner"; id: string; name: string }
 	| { kind: "delete-account" }
 	| null;
 
 export type ToastTone = "ok" | "err" | "warn";
 
-export type Tab = "llm" | "connector" | "defaults" | "notif" | "account" | "usage";
+export type Tab = "llm" | "connector" | "channel" | "templates" | "defaults" | "notif" | "account" | "usage";
 
 export interface Viewer {
 	id: string;
@@ -52,8 +49,6 @@ export interface Account {
 }
 
 type DefaultsForm = Omit<ProjectDefaults, "voStyleId">;
-
-const JOB_POLL_MS = 1_500;
 
 export function useSettingsState(
 	viewer: Viewer,
@@ -115,8 +110,6 @@ export function useSettingsState(
 	const status = (id: string): ConnectorView | undefined =>
 		connectors?.connectors.find((c) => c.provider === id);
 	const isConnected = (id: string) => status(id)?.state === "connected";
-	const runners = connectors?.runners ?? [];
-	const runnerOnline = runners.some((r) => r.online);
 
 	// ---- settings writes ----
 
@@ -178,52 +171,52 @@ export function useSettingsState(
 	const makeDefault = (id: LlmId) =>
 		saveLlm({ ...llm, default: id }, `${llmById(id)!.name} jadi LLM default`);
 
-	// ---- jobs (run by the runner) ----
+	// ---- connectors (server side) ----
 
-	const runJob = async (key: string, provider: string, op: "test" | "disconnect") => {
+	const name = (id: string) => llmById(id)?.name ?? (id === "elevenlabs" ? "ElevenLabs" : id === "tebar" ? "Tebar" : id);
+
+	/** Runs one connector call with a busy flag, then reloads the status list. */
+	const withBusy = async <T,>(key: string, fn: () => Promise<T>): Promise<T> => {
 		setBusyKey(key, true);
 		try {
-			const { jobId } = await api<{ jobId: string }>(
-				`/api/v1/connectors/${provider}/${op}`,
-				{ method: "POST" },
-			);
-			let warned = false;
-			for (;;) {
-				await sleep(JOB_POLL_MS);
-				const { job } = await api<{ job: JobView }>(`/api/v1/jobs/${jobId}`);
-				if (job.state === "succeeded" || job.state === "failed" || job.state === "cancelled")
-					return job;
-				if (job.state === "queued" && !job.runnerOnline && !warned) {
-					warned = true;
-					say("Runner sedang offline. Tugas menunggu sampai runner dijalankan.", "warn");
-				}
-			}
+			return await fn();
 		} finally {
 			setBusyKey(key, false);
 			void refreshConnectors();
 		}
 	};
 
-	const name = (id: string) => llmById(id)?.name ?? (id === "elevenlabs" ? "ElevenLabs" : id === "tebar" ? "Tebar" : id);
+	/** Switch a product connector on, or save the user's own key (Tebar). */
+	const connect = async (id: string, key?: string) => {
+		try {
+			await withBusy(`on:${id}`, () =>
+				api(`/api/v1/connectors/${id}/connect`, { method: "POST", body: key ? { key } : {} }),
+			);
+			setModal(null);
+			say(`${name(id)} terhubung`);
+			return true;
+		} catch (err) {
+			say(err instanceof Error ? err.message : `${name(id)} gagal dihubungkan.`, "err");
+			return false;
+		}
+	};
 
 	const testConnection = async (id: string) => {
 		try {
-			const job = await runJob(`test:${id}`, id, "test");
-			if (job.state === "succeeded")
-				say(`Koneksi ${name(id)} berhasil. ${job.result?.message ?? ""}`.trim());
-			else say(job.errorMessage ?? `Uji koneksi ${name(id)} gagal.`, "err");
+			const res = await withBusy(`test:${id}`, () =>
+				api<{ message: string }>(`/api/v1/connectors/${id}/test`, { method: "POST" }),
+			);
+			say(`Koneksi ${name(id)} berhasil. ${res.message}`.trim());
 		} catch (err) {
-			say(err instanceof Error ? err.message : "Uji koneksi gagal.", "err");
+			say(err instanceof Error ? err.message : `Uji koneksi ${name(id)} gagal.`, "err");
 		}
 	};
 
 	const disconnect = async (id: string) => {
 		try {
-			const job = await runJob(`off:${id}`, id, "disconnect");
-			if (job.state !== "succeeded") {
-				say(job.errorMessage ?? `${name(id)} gagal diputus.`, "err");
-				return;
-			}
+			await withBusy(`off:${id}`, () =>
+				api(`/api/v1/connectors/${id}/disconnect`, { method: "POST" }),
+			);
 			const l = llmById(id);
 			if (l) {
 				const rest = LLMS.filter((x) => x.id !== id && conn[x.id]);
@@ -238,34 +231,6 @@ export function useSettingsState(
 			say(`${name(id)} diputus dari Kreyator`);
 		} catch (err) {
 			say(err instanceof Error ? err.message : "Gagal memutus.", "err");
-		}
-	};
-
-	// ---- runner pairing ----
-
-	const pairRunner = async () => {
-		setBusyKey("pair", true);
-		try {
-			const p = await api<{ code: string; url: string; expiresAt: number }>(
-				"/api/v1/runner-pairings",
-				{ method: "POST" },
-			);
-			setModal({ kind: "pair", ...p });
-		} catch (err) {
-			say(err instanceof Error ? err.message : "Kode pairing gagal dibuat.", "err");
-		} finally {
-			setBusyKey("pair", false);
-		}
-	};
-
-	const revokeRunner = async (id: string) => {
-		try {
-			await api(`/api/v1/runners/${id}`, { method: "DELETE" });
-			setModal(null);
-			say("Runner dicabut. Komputer itu tidak bisa lagi menjalankan tugas.");
-			await refreshConnectors();
-		} catch (err) {
-			say(err instanceof Error ? err.message : "Gagal mencabut runner.", "err");
 		}
 	};
 
@@ -343,8 +308,6 @@ export function useSettingsState(
 		refreshConnectors,
 		status,
 		isConnected,
-		runners,
-		runnerOnline,
 		busy,
 		conn,
 		def: effDef,
@@ -355,10 +318,9 @@ export function useSettingsState(
 		stepName: STEP_NAME,
 		setModel,
 		makeDefault,
+		connect,
 		testConnection,
 		disconnect,
-		pairRunner,
-		revokeRunner,
 		eleven: isConnected("elevenlabs"),
 		accounts: {} as Record<string, boolean>,
 		defs,
@@ -392,14 +354,15 @@ export function useSettings() {
 	return ctx;
 }
 
-/** Polls connector status while mounted (Settings page and connect dialogs). */
-export function useConnectorPolling(intervalMs = 4_000) {
+/** Loads connector status when Settings opens and when the tab regains focus. */
+export function useConnectorsLoad() {
 	const { refreshConnectors } = useSettings();
 	useEffect(() => {
 		void refreshConnectors();
-		const t = setInterval(() => {
+		const onShow = () => {
 			if (document.visibilityState === "visible") void refreshConnectors();
-		}, intervalMs);
-		return () => clearInterval(t);
-	}, [refreshConnectors, intervalMs]);
+		};
+		document.addEventListener("visibilitychange", onShow);
+		return () => document.removeEventListener("visibilitychange", onShow);
+	}, [refreshConnectors]);
 }

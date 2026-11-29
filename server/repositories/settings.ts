@@ -59,10 +59,11 @@ export async function getSettings(
 		timezone: row.timezone,
 		lang: row.lang === "en" ? "en" : "id",
 		llm: { ...llm, steps: { ...DEFAULT_LLM_PREFS.steps, ...llm.steps } },
-		defaults: parse<ProjectDefaults>(
-			row.project_defaults,
-			DEFAULT_PROJECT_DEFAULTS,
-		),
+		// Merge over the defaults so settings saved before a field existed still have it.
+		defaults: {
+			...DEFAULT_PROJECT_DEFAULTS,
+			...parse<ProjectDefaults>(row.project_defaults, DEFAULT_PROJECT_DEFAULTS),
+		},
 		revision: row.revision,
 	};
 }
@@ -132,6 +133,12 @@ function validDefaults(
 		typeof o.voStyleId === "string" && o.voStyleId.length <= 60
 			? o.voStyleId
 			: null;
+	const publishAccounts = Array.isArray(o.publishAccounts)
+		? o.publishAccounts.filter((a): a is string => typeof a === "string" && a.length <= 80).slice(0, 20)
+		: [];
+	const tiktokPrivacy =
+		typeof o.tiktokPrivacy === "string" && /^[A-Z_]{3,40}$/.test(o.tiktokPrivacy) ? o.tiktokPrivacy : null;
+	const youtubeMadeForKids = typeof o.youtubeMadeForKids === "boolean" ? o.youtubeMadeForKids : null;
 	return {
 		fmt: str("fmt"),
 		tpl: str("tpl", 60),
@@ -140,6 +147,11 @@ function validDefaults(
 		autoCaption: o.autoCaption === true,
 		confirmPost: o.confirmPost !== false,
 		voStyleId,
+		autoApproveScript: o.autoApproveScript === true,
+		publishAccounts,
+		tiktokPrivacy,
+		youtubeMadeForKids,
+		publishWhen: o.publishWhen === "time" ? "time" : "now",
 	};
 }
 

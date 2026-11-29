@@ -1,0 +1,4 @@
+node_modules
+group-c-render/node_modules
+*.mp4
+*.layers

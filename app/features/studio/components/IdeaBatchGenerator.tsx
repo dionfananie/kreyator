@@ -9,16 +9,15 @@ import {
 } from "lucide-react";
 import {
 	CONTEXT_INSTRUCTION_PRESETS,
-	VIDEO_STYLE_TEMPLATES,
 	VO_STYLE_TEMPLATES,
 } from "../presets";
-import { VoiceSampleButton, VoiceSampleError } from "./VoiceSampleButton";
 import type {
 	ContentGoal,
 	GeneratedIdea,
 	PlatformTarget,
 	StylePreviewRequest,
 } from "../types";
+import { allVideoTemplates, useVideoTemplates } from "../video-templates";
 
 interface IdeaBatchGeneratorProps {
 	topic: string;
@@ -65,6 +64,7 @@ export function IdeaBatchGenerator({
 	onQueueSelectedIdeas,
 	onOpenPreview,
 }: IdeaBatchGeneratorProps) {
+	useVideoTemplates();
 	const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
 	const [search, setSearch] = useState("");
 
@@ -220,7 +220,7 @@ export function IdeaBatchGenerator({
 							Default Template Video Style AI (open a template to watch it play)
 						</span>
 						<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-							{VIDEO_STYLE_TEMPLATES.map((tpl) => {
+							{allVideoTemplates().map((tpl) => {
 								const isSelected = selectedStyleId === tpl.id;
 								return (
 									<button
@@ -282,8 +282,7 @@ export function IdeaBatchGenerator({
 							<span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-line-strong bg-raised px-1.5 font-mono text-[11px] text-ink-soft">
 								4
 							</span>
-							Default ElevenLabs Voiceover (VO) Style Template (press play to
-							hear a sample)
+							Gaya penyampaian voice over (suaranya dipilih dari akun ElevenLabs-mu)
 						</span>
 						<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
 							{VO_STYLE_TEMPLATES.map((vo) => {
@@ -298,14 +297,13 @@ export function IdeaBatchGenerator({
 													tab: "vo",
 													styleId: selectedStyleId,
 													voStyleId: vo.id,
-													elevenLabsVoiceId: vo.elevenLabsVoiceId,
 													targetTitle: "Default ElevenLabs VO Style",
 													applyButtonLabel: "Use This ElevenLabs VO Style",
 													onApplyStyle: onStyleSelect,
 													onApplyVoStyle: (voId) => onVoStyleSelect(voId),
 												});
 											}}
-											className={`w-full p-3 pr-14 rounded-xl border text-left transition-colors cursor-pointer ${
+											className={`w-full p-3 rounded-xl border text-left transition-colors cursor-pointer ${
 												isSelected
 													? "border-accent bg-raised"
 													: "border-line bg-raised/60 hover:border-line-strong "
@@ -315,16 +313,9 @@ export function IdeaBatchGenerator({
 												{vo.name}
 											</p>
 											<p className="text-[11px] font-mono text-ink-muted truncate">
-												ElevenLabs · {vo.voiceName} · {vo.toneLabel}
+												{vo.toneLabel}
 											</p>
 										</button>
-										<div className="absolute right-2 top-1.5">
-											<VoiceSampleButton
-												voiceId={vo.elevenLabsVoiceId}
-												name={vo.elevenLabsVoiceName}
-											/>
-										</div>
-										<VoiceSampleError voiceId={vo.elevenLabsVoiceId} />
 									</div>
 								);
 							})}
@@ -476,7 +467,7 @@ export function IdeaBatchGenerator({
 							{filteredIdeas.map((idea, idx) => {
 								const isChecked = checkedIds.has(idea.id);
 								const styleName =
-									VIDEO_STYLE_TEMPLATES.find(
+									allVideoTemplates().find(
 										(s) => s.id === idea.recommendedStyleId,
 									)?.name ?? "Style AI";
 

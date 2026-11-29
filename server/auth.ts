@@ -7,6 +7,8 @@ type AuthEnv = CloudflareEnvironment & {
 	GOOGLE_CLIENT_ID?: string;
 	GOOGLE_CLIENT_SECRET?: string;
 	DEV_EMAIL_LOGIN?: string;
+	/** Extra origins allowed to call auth, comma separated (local testing, e.g. http://127.0.0.1:4173). */
+	BETTER_AUTH_TRUSTED_ORIGINS?: string;
 };
 
 export const googleConfigured = (env: AuthEnv) =>
@@ -24,7 +26,13 @@ function build(env: AuthEnv, origin: string) {
 		database: env.DB,
 		secret: env.BETTER_AUTH_SECRET,
 		baseURL,
-		trustedOrigins: [baseURL],
+		trustedOrigins: [
+			baseURL,
+			...(env.BETTER_AUTH_TRUSTED_ORIGINS ?? "")
+				.split(",")
+				.map((o) => o.trim())
+				.filter(Boolean),
+		],
 		socialProviders: googleConfigured(env)
 			? {
 					google: {

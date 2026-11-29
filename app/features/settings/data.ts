@@ -1,15 +1,16 @@
-// Catalog behind the Settings page. Every connector is served by the Kreyator
-// runner on the user's computer: vendor CLI logins or keys stored by the runner.
+// Catalog behind the Settings page. Connectors run on the server. Product
+// connectors use Kreyator's own key (Connect only switches them on, usage counts
+// against a quota); Tebar uses the user's own key because it posts to their accounts.
 
 import type { LlmId, StepKey } from "./model";
 
 export type { StepKey } from "./model";
 
 export interface Connector {
-	method: "cli" | "key";
-	/** How the runner reaches it, shown in the UI. */
+	method: "product" | "user_key";
+	/** Short note shown on the card. */
 	via: string;
-	/** Where the user gets a key, for key connectors. */
+	/** Where the user gets a key, for user_key connectors. */
 	keyUrl?: string;
 }
 
@@ -30,8 +31,8 @@ export const LLMS: Llm[] = [
 		initials: "Cl",
 		color: "#D97757",
 		models: ["Opus", "Sonnet", "Haiku"],
-		method: "cli",
-		via: "claude CLI",
+		method: "product",
+		via: "kunci Kreyator (Anthropic)",
 	},
 	{
 		id: "chatgpt",
@@ -40,8 +41,8 @@ export const LLMS: Llm[] = [
 		initials: "GP",
 		color: "#10A37F",
 		models: ["GPT terbaru", "GPT mini"],
-		method: "cli",
-		via: "codex CLI",
+		method: "product",
+		via: "kunci Kreyator (OpenAI)",
 	},
 	{
 		id: "deepseek",
@@ -50,9 +51,8 @@ export const LLMS: Llm[] = [
 		initials: "DS",
 		color: "#4D6BFE",
 		models: ["Chat", "Reasoner"],
-		method: "key",
-		via: "kunci DeepSeek di runner",
-		keyUrl: "https://platform.deepseek.com/api_keys",
+		method: "product",
+		via: "kunci Kreyator (DeepSeek)",
 	},
 	{
 		id: "glm",
@@ -61,9 +61,8 @@ export const LLMS: Llm[] = [
 		initials: "GL",
 		color: "#2A3A78",
 		models: ["GLM terbaru", "GLM Air"],
-		method: "key",
-		via: "kunci Z.ai di runner",
-		keyUrl: "https://z.ai/manage-apikey/apikey-list",
+		method: "product",
+		via: "kunci Kreyator (Z.ai)",
 	},
 	{
 		id: "gemini",
@@ -72,16 +71,16 @@ export const LLMS: Llm[] = [
 		initials: "Ge",
 		color: "#4F8DFD",
 		models: ["Pro", "Flash"],
-		method: "cli",
-		via: "gemini CLI",
+		method: "product",
+		via: "kunci Kreyator (Google)",
 	},
 ];
 
 export const ELEVENLABS: Connector & { id: "elevenlabs"; name: string } = {
 	id: "elevenlabs",
 	name: "ElevenLabs",
-	method: "key",
-	via: "kunci ElevenLabs di runner",
+	method: "user_key",
+	via: "akun ElevenLabs milikmu (login OAuth atau kunci API)",
 	keyUrl: "https://elevenlabs.io/app/settings/api-keys",
 };
 
@@ -90,14 +89,11 @@ export const CONNECTOR_INFO: Record<string, Connector & { name: string }> = {
 	elevenlabs: ELEVENLABS,
 	tebar: {
 		name: "Tebar",
-		method: "key",
-		via: "kunci API Tebar di runner",
+		method: "user_key",
+		via: "kunci API Tebar milikmu, disimpan terenkripsi",
 		keyUrl: "https://docs.tebar.app/api",
 	},
 };
-
-/** Command the user runs in the kreyator folder to connect a provider. */
-export const connectCommand = (id: string) => `npm run runner -- connect ${id}`;
 
 export const STEPS: [StepKey, string][] = [
 	["ide", "Ide"],

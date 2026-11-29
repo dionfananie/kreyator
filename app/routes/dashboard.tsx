@@ -23,8 +23,6 @@ export default function Dashboard() {
 		<WorkflowOverview
 			items={studio.items}
 			runningBatch={studio.runningBatch}
-			automatingItemId={studio.automatingItemId}
-			automatingStepText={studio.automatingStepText}
 			defaultVoStyleId={studio.defaultVoStyleId}
 			elevenLabsVoices={studio.elevenLabsVoices}
 			onDefaultVoStyleChange={studio.onDefaultVoStyleChange}
@@ -38,7 +36,10 @@ export default function Dashboard() {
 			onStartItemAutomation={studio.onStartItemAutomation}
 			onStartBulkAutomation={studio.onStartBulkAutomation}
 			onGoToIdeaGenerator={() => navigate("/ideas")}
-			onStopBatch={studio.onStopBatch}
+			onOpenItem={(id) => navigate(`/review?item=${encodeURIComponent(id)}`)}
+			onStopItem={studio.onStopItem}
+			onApproveScripts={studio.onApproveScripts}
+			onRewriteScript={studio.onRewriteScript}
 			onOpenPreview={studio.onOpenPreview}
 		/>
 	);

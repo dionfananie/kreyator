@@ -1,0 +1,14 @@
+{
+	"name": "kreyator-render",
+	"private": true,
+	"type": "module",
+	"description": "Render service for Kreyator: HTML motion piece to MP4 (runs in a Cloudflare Container).",
+	"main": "server.mjs",
+	"engines": { "node": ">=22" },
+	"dependencies": {
+		"@fontsource/anton": "^5.2.6",
+		"@fontsource/inter": "^5.2.6",
+		"@fontsource/kalam": "^5.2.6",
+		"@fontsource/permanent-marker": "^5.2.6"
+	}
+}

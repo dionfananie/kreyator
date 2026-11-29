@@ -9,6 +9,8 @@ export const channels = sqliteTable("channels", {
 	description: text("description").notNull(),
 	platform: text("platform").notNull(),
 	contentStyle: text("content_style").notNull(),
+	/** JSON: the creator's notes for the AI (see server/ai/knowledge.ts). */
+	knowledge: text("knowledge").notNull().default("{}"),
 	createdAt: integer("created_at").notNull(),
 	updatedAt: integer("updated_at").notNull(),
 });
@@ -35,6 +37,8 @@ export const contents = sqliteTable("projects", {
 	status: text("status").notNull(),
 	stage: text("stage").notNull(),
 	failedStage: text("failed_stage"),
+	/** JSON object of studio settings; see migrations/0006_content_meta.sql. */
+	meta: text("meta").notNull(),
 	revision: integer("revision").notNull(),
 	createdAt: integer("created_at").notNull(),
 	updatedAt: integer("updated_at").notNull(),
@@ -50,6 +54,8 @@ export const scripts = sqliteTable("scripts", {
 	status: text("status").notNull(),
 	createdAt: integer("created_at").notNull(),
 });
+
+export type AssetRow = typeof assets.$inferSelect;
 
 export const assets = sqliteTable("assets", {
 	id: text("id").primaryKey(),

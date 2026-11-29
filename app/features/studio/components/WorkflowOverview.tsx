@@ -16,8 +16,6 @@ import {
 	Trash2,
 } from "lucide-react";
 import {
-	ELEVENLABS_DEFAULT_VOICES,
-	VIDEO_STYLE_TEMPLATES,
 	VO_STYLE_TEMPLATES,
 } from "../presets";
 import { getSceneTimelineLayout } from "../timeline";
@@ -30,12 +28,11 @@ import type {
 	PublishSettings,
 	StylePreviewRequest,
 } from "../types";
+import { allVideoTemplates, useVideoTemplates } from "../video-templates";
 
 interface WorkflowOverviewProps {
 	items: ContentItem[];
 	runningBatch: BatchActionKind;
-	automatingItemId: string | null;
-	automatingStepText: string | null;
 	defaultVoStyleId: string;
 	elevenLabsVoices: ElevenLabsVoice[];
 	onDefaultVoStyleChange: (
@@ -70,12 +67,20 @@ interface WorkflowOverviewProps {
 	onStartItemAutomation: (itemId: string) => void;
 	onStartBulkAutomation: (itemIds: string[]) => void;
 	onGoToIdeaGenerator: () => void;
-	onStopBatch: () => void;
+	/** Opens the item in Content Review. */
+	onOpenItem: (itemId: string) => void;
+	/** Stops the server job of one item. */
+	onStopItem: (itemId: string) => void;
+	/** Approves waiting scripts; with andContinue the storyboard starts right away. */
+	onApproveScripts: (itemIds: string[], andContinue?: boolean) => void;
+	/** Writes the script again, optionally with the user's notes. */
+	onRewriteScript: (itemId: string, feedback?: string) => void;
 	onOpenPreview: (req: StylePreviewRequest) => void;
 }
 
 const STATUS_LABELS: Record<ContentItemStatus, string> = {
 	queued: "Idea Queued",
+	script_review: "Script Review",
 	storyboard_ready: "Storyboard Ready",
 	voiceover_ready: "Voiceover Ready",
 	rendered: "MP4 Rendered",
@@ -87,8 +92,6 @@ const STATUS_LABELS: Record<ContentItemStatus, string> = {
 export function WorkflowOverview({
 	items,
 	runningBatch,
-	automatingItemId,
-	automatingStepText,
 	defaultVoStyleId,
 	elevenLabsVoices,
 	onDefaultVoStyleChange,
@@ -102,9 +105,21 @@ export function WorkflowOverview({
 	onStartItemAutomation,
 	onStartBulkAutomation,
 	onGoToIdeaGenerator,
-	onStopBatch,
+	onOpenItem,
+	onStopItem,
+	onApproveScripts,
+	onRewriteScript,
 	onOpenPreview,
 }: WorkflowOverviewProps) {
+	useVideoTemplates();
+	const [rewriteNotes, setRewriteNotes] = useState<Record<string, string>>({});
+	const awaitingIds = useMemo(
+		() =>
+			items
+				.filter((i) => i.status === "script_review" && !i.scriptApproved && !i.activeStep)
+				.map((i) => i.id),
+		[items],
+	);
 	const [statusFilter, setStatusFilter] = useState<"all" | ContentItemStatus>(
 		"all",
 	);
@@ -138,6 +153,7 @@ export function WorkflowOverview({
 		return {
 			total: items.length,
 			queued: items.filter((i) => i.status === "queued").length,
+			script: items.filter((i) => i.status === "script_review").length,
 			storyboard: items.filter((i) => i.status === "storyboard_ready").length,
 			voiceover: items.filter((i) => i.status === "voiceover_ready").length,
 			rendered: items.filter((i) => i.status === "rendered").length,
@@ -194,7 +210,7 @@ export function WorkflowOverview({
 		[items, selectedRowIds],
 	);
 
-	const isBusy = Boolean(runningBatch) || Boolean(automatingItemId);
+	const isBusy = Boolean(runningBatch);
 
 	return (
 		<section
@@ -228,35 +244,40 @@ export function WorkflowOverview({
 				<div
 					role="group"
 					aria-label="Filter the queue by pipeline stage"
-					className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3"
+					className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3"
 				>
 					{(
 						[
 							{ id: "all", label: "Total Queue", count: counts.total },
 							{ id: "queued", label: "1 · Ideas", count: counts.queued },
 							{
+								id: "script_review",
+								label: "2 · Script",
+								count: counts.script,
+							},
+							{
 								id: "storyboard_ready",
-								label: "2 · Storyboard",
+								label: "3 · Storyboard",
 								count: counts.storyboard,
 							},
 							{
 								id: "voiceover_ready",
-								label: "3 · Voiceover",
+								label: "4 · Voiceover",
 								count: counts.voiceover,
 							},
 							{
 								id: "rendered",
-								label: "4 · MP4 Ready",
+								label: "5 · MP4 Ready",
 								count: counts.rendered,
 							},
 							{
 								id: "scheduled",
-								label: "5 · Scheduled",
+								label: "6 · Scheduled",
 								count: counts.scheduled,
 							},
 							{
 								id: "published",
-								label: "6 · Published",
+								label: "7 · Published",
 								count: counts.published,
 							},
 						] as const
@@ -284,6 +305,38 @@ export function WorkflowOverview({
 						);
 					})}
 				</div>
+
+				{awaitingIds.length > 0 && (
+					<div
+						role="status"
+						className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-100"
+					>
+						<AlertCircle className="size-4 shrink-0 text-amber-300" aria-hidden="true" />
+						<span className="flex-1 min-w-[220px]">
+							{awaitingIds.length} naskah menunggu persetujuanmu. Buka{" "}
+							<b>Baca naskah</b> di tiap baris untuk membaca, menyetujui, atau
+							menulis ulang.
+						</span>
+						<button
+							type="button"
+							disabled={isBusy}
+							onClick={() => onApproveScripts(awaitingIds)}
+							className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-amber-300/60 bg-raised px-3 text-xs font-semibold text-ink hover:border-amber-200 disabled:opacity-40 cursor-pointer"
+						>
+							<Check className="size-3.5" aria-hidden="true" />
+							Setujui semua ({awaitingIds.length})
+						</button>
+						<button
+							type="button"
+							disabled={isBusy}
+							onClick={() => onApproveScripts(awaitingIds, true)}
+							className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-accent-strong px-3 text-xs font-semibold text-white hover:bg-accent-deep disabled:opacity-40 cursor-pointer"
+						>
+							<Clapperboard className="size-3.5" aria-hidden="true" />
+							Setujui semua &amp; buat storyboard
+						</button>
+					</div>
+				)}
 
 				{/* High-Density Content Production Queue + Bulk Style & Automation Bar */}
 				<div className="rounded-xl border border-line bg-surface overflow-hidden">
@@ -344,7 +397,7 @@ export function WorkflowOverview({
 									onClick={() =>
 										onOpenPreview({
 											tab: "video",
-											styleId: bulkStyleId || VIDEO_STYLE_TEMPLATES[0].id,
+											styleId: bulkStyleId || allVideoTemplates()[0].id,
 											voStyleId: bulkVoStyleId || defaultVoStyleId,
 											targetTitle: `Bulk Picker (${selectedIdsList.length} selected)`,
 											applyButtonLabel: "Choose for Bulk Apply",
@@ -360,7 +413,7 @@ export function WorkflowOverview({
 								>
 									<span className="truncate max-w-[170px]">
 										{bulkStyleId
-											? VIDEO_STYLE_TEMPLATES.find((s) => s.id === bulkStyleId)
+											? allVideoTemplates().find((s) => s.id === bulkStyleId)
 													?.name
 											: "Bulk AI Video Style..."}
 									</span>
@@ -373,7 +426,7 @@ export function WorkflowOverview({
 									onClick={() =>
 										onOpenPreview({
 											tab: "vo",
-											styleId: bulkStyleId || VIDEO_STYLE_TEMPLATES[0].id,
+											styleId: bulkStyleId || allVideoTemplates()[0].id,
 											voStyleId: bulkVoStyleId || defaultVoStyleId,
 											elevenLabsVoiceId: bulkElevenVoiceId || undefined,
 											targetTitle: `Bulk Picker (${selectedIdsList.length} selected)`,
@@ -431,6 +484,20 @@ export function WorkflowOverview({
 								)}
 								Start Automation on Selected ({selectedIdsList.length})
 							</button>
+							{selectedIdsList.some((id) => awaitingIds.includes(id)) && (
+								<button
+									type="button"
+									disabled={isBusy}
+									onClick={() =>
+										onApproveScripts(selectedIdsList.filter((id) => awaitingIds.includes(id)))
+									}
+									className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md border border-emerald-500/50 bg-emerald-500/10 hover:bg-emerald-500/20 disabled:opacity-40 text-xs font-semibold text-emerald-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+								>
+									<Check className="w-3.5 h-3.5" />
+									Setujui naskah terpilih (
+									{selectedIdsList.filter((id) => awaitingIds.includes(id)).length})
+								</button>
+							)}
 						</div>
 
 						{selectedIdsList.length > 0 && (
@@ -564,7 +631,7 @@ export function WorkflowOverview({
 								<tbody className="divide-y divide-line text-xs">
 									{filteredItems.map((item, idx) => {
 										const isChecked = selectedRowIds.has(item.id);
-										const isRowAutomating = automatingItemId === item.id;
+										const isRowAutomating = Boolean(item.activeStep);
 										const durationSec =
 											item.scenes.length > 0
 												? getSceneTimelineLayout(item.scenes).totalDurationSec
@@ -575,7 +642,18 @@ export function WorkflowOverview({
 										return (
 											<tr
 												key={item.id}
-												className={`transition-colors ${
+												onClick={(e) => {
+													// Controls inside the row keep their own behaviour.
+													if (
+														(e.target as HTMLElement).closest(
+															"button,a,input,select,textarea,label,summary,details",
+														)
+													)
+														return;
+													onOpenItem(item.id);
+												}}
+												title="Buka di Content Review"
+												className={`cursor-pointer transition-colors ${
 													isChecked ? "bg-hover" : "hover:bg-raised"
 												}`}
 											>
@@ -594,9 +672,14 @@ export function WorkflowOverview({
 												</td>
 
 												<td className="py-2.5 px-3 max-w-[210px] align-top">
-													<p className="font-semibold text-ink truncate">
+													<button
+														type="button"
+														onClick={() => onOpenItem(item.id)}
+														aria-label={`Buka ${item.title} di Content Review`}
+														className="block max-w-full cursor-pointer truncate text-left font-semibold text-ink hover:text-accent hover:underline"
+													>
 														{item.title}
-													</p>
+													</button>
 													<p className="text-[11px] text-ink-muted truncate mt-0.5">
 														“{item.hookLine}”
 													</p>
@@ -605,14 +688,90 @@ export function WorkflowOverview({
 															{item.errorMessage}
 														</p>
 													)}
+													{!item.errorMessage && item.automationNote && (
+														<p className="mt-0.5 max-w-[260px] text-[11px] text-amber-300 line-clamp-2">
+															{item.automationNote}
+														</p>
+													)}
+													{item.autoRun && item.activeStep && (
+														<p className="mt-0.5 text-[11px] text-ink-faint">Berjalan otomatis</p>
+													)}
+													{item.script && (() => {
+														const awaiting = awaitingIds.includes(item.id);
+														return (
+															<details className="mt-1 text-[11px]" open={awaiting && filteredItems.length <= 3}>
+																<summary
+																	className={`cursor-pointer hover:underline ${awaiting ? "font-semibold text-amber-300" : "text-accent"}`}
+																>
+																	{awaiting ? "Baca naskah (perlu disetujui)" : "Lihat naskah"}
+																</summary>
+																<div className="mt-1.5 w-[320px] space-y-1.5 whitespace-normal rounded-md border border-line bg-canvas p-2.5 text-ink-soft">
+																	<p>
+																		<b className="text-ink">Hook:</b> {item.script.hook}
+																	</p>
+																	<p className="whitespace-pre-line">{item.script.body}</p>
+																	<p>
+																		<b className="text-ink">CTA:</b> {item.script.cta}
+																	</p>
+																	{awaiting && (
+																		<div className="space-y-2 border-t border-line pt-2">
+																			<div className="flex flex-wrap gap-1.5">
+																				<button
+																					type="button"
+																					disabled={isBusy}
+																					onClick={() => onApproveScripts([item.id])}
+																					className="inline-flex min-h-8 items-center gap-1 rounded-md bg-emerald-600 px-2.5 font-semibold text-white hover:bg-emerald-500 disabled:opacity-40 cursor-pointer"
+																				>
+																					<Check className="size-3.5" aria-hidden="true" />
+																					Setujui naskah
+																				</button>
+																				<button
+																					type="button"
+																					disabled={isBusy}
+																					onClick={() => onApproveScripts([item.id], true)}
+																					className="inline-flex min-h-8 items-center gap-1 rounded-md border border-line bg-raised px-2.5 font-medium text-ink hover:border-line-strong disabled:opacity-40 cursor-pointer"
+																				>
+																					Setujui &amp; buat storyboard
+																				</button>
+																			</div>
+																			<label className="block">
+																				<span className="text-ink-muted">Catatan untuk tulis ulang (opsional)</span>
+																				<textarea
+																					rows={2}
+																					value={rewriteNotes[item.id] ?? ""}
+																					onChange={(e) =>
+																						setRewriteNotes((n) => ({ ...n, [item.id]: e.target.value }))
+																					}
+																					placeholder="Contoh: hook lebih tajam, pakai bahasa santai"
+																					className="mt-1 w-full rounded-md border border-line bg-raised px-2 py-1 text-ink placeholder-ink-faint focus:border-accent focus:outline-none"
+																				/>
+																			</label>
+																			<button
+																				type="button"
+																				disabled={isBusy}
+																				onClick={() => {
+																					onRewriteScript(item.id, rewriteNotes[item.id]);
+																					setRewriteNotes((n) => ({ ...n, [item.id]: "" }));
+																				}}
+																				className="inline-flex min-h-8 items-center gap-1 rounded-md border border-line bg-raised px-2.5 font-medium text-ink-soft hover:text-ink disabled:opacity-40 cursor-pointer"
+																			>
+																				<RotateCw className="size-3.5" aria-hidden="true" />
+																				Tulis ulang
+																			</button>
+																		</div>
+																	)}
+																</div>
+															</details>
+														);
+													})()}
 												</td>
 
 												<td className="py-2.5 px-3 align-top">
 													{(() => {
 														const tpl =
-															VIDEO_STYLE_TEMPLATES.find(
+															allVideoTemplates().find(
 																(s) => s.id === item.styleId,
-															) ?? VIDEO_STYLE_TEMPLATES[0];
+															) ?? allVideoTemplates()[0];
 														return (
 															<div className="space-y-1 w-36">
 																<button
@@ -662,23 +821,11 @@ export function WorkflowOverview({
 															VO_STYLE_TEMPLATES.find(
 																(v) => v.id === item.voStyleId,
 															) ?? VO_STYLE_TEMPLATES[0];
-														const resolvedVoice =
-															elevenLabsVoices.find(
-																(v) =>
-																	v.voiceId ===
-																	(item.elevenLabsVoiceId ||
-																		vo.elevenLabsVoiceId),
-															) ??
-															ELEVENLABS_DEFAULT_VOICES.find(
-																(v) =>
-																	v.voiceId ===
-																	(item.elevenLabsVoiceId ||
-																		vo.elevenLabsVoiceId),
-															);
+														const resolvedVoice = elevenLabsVoices.find(
+															(v) => v.voiceId === item.elevenLabsVoiceId,
+														);
 														const voiceLabel =
-															resolvedVoice?.name ||
-															item.voiceName ||
-															vo.voiceName;
+															resolvedVoice?.name || item.voiceName || "suara otomatis";
 														return (
 															<div className="space-y-1 w-40">
 																<button
@@ -690,9 +837,7 @@ export function WorkflowOverview({
 																			tab: "vo",
 																			styleId: item.styleId,
 																			voStyleId: item.voStyleId,
-																			elevenLabsVoiceId:
-																				item.elevenLabsVoiceId ||
-																				vo.elevenLabsVoiceId,
+																			elevenLabsVoiceId: item.elevenLabsVoiceId,
 																			sampleHookText:
 																				item.voiceoverScript || item.hookLine,
 																			targetTitle: item.title,
@@ -863,7 +1008,7 @@ export function WorkflowOverview({
 														<span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-accent/40 bg-accent/10 font-medium text-accent">
 															<Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
 															<span className="truncate max-w-[150px]">
-																{automatingStepText || "Automating..."}
+																{item.activeStep || "Memproses"}
 															</span>
 														</span>
 													) : (
@@ -920,7 +1065,16 @@ export function WorkflowOverview({
 														onClick={() => onToggleApprove(item.id)}
 														aria-pressed={item.approved}
 														aria-label={
-															item.approved ? "Unapprove item" : "Approve item"
+															item.status === "script_review" && !item.scriptApproved
+																? `Setujui naskah ${item.title}`
+																: item.approved
+																	? "Unapprove item"
+																	: "Approve item"
+														}
+														title={
+															item.status === "script_review" && !item.scriptApproved
+																? "Setujui naskah"
+																: undefined
 														}
 														className={`w-6 h-6 rounded border inline-flex items-center justify-center transition-colors cursor-pointer ${
 															item.approved
@@ -937,7 +1091,7 @@ export function WorkflowOverview({
 														{isRowAutomating ? (
 															<button
 																type="button"
-																onClick={onStopBatch}
+																onClick={() => onStopItem(item.id)}
 																className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-danger hover:brightness-110 text-[11px] font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
 															>
 																<Square className="w-3 h-3 fill-current" />
@@ -947,14 +1101,23 @@ export function WorkflowOverview({
 															<button
 																type="button"
 																disabled={isBusy}
-																onClick={() => onStartItemAutomation(item.id)}
+																onClick={() =>
+																	awaitingIds.includes(item.id)
+																		? onApproveScripts([item.id], true)
+																		: onStartItemAutomation(item.id)
+																}
 																className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 ${
 																	isFinished
 																		? "border border-line bg-raised hover:border-accent text-ink-soft"
 																		: "border border-line bg-raised hover:border-line-strong text-ink"
 																}`}
 															>
-																{isFinished ? (
+																{awaitingIds.includes(item.id) ? (
+																	<>
+																		<Check className="w-3 h-3" />
+																		Setujui &amp; lanjut
+																	</>
+																) : isFinished ? (
 																	<>
 																		<RotateCw className="w-3 h-3" />
 																		Re-Run

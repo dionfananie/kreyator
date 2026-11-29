@@ -1,11 +1,7 @@
 import type {
 	AssetCategory,
-	ContentItem,
-	ElevenLabsVoice,
 	PlatformTarget,
-	PublishKit,
 	PublishSettings,
-	SceneClip,
 	StockMediaItem,
 	TrendingBeat,
 	VideoStyleTemplate,
@@ -56,125 +52,105 @@ export function getMediaUrlForCategory(category: AssetCategory): string {
 	return match ? match.url : STOCK_MEDIA_LIBRARY[0].url;
 }
 
+/**
+ * Built-in video templates: the Kreyator skills (github.com/dionfananie/kreyator-explainer).
+ * `skill` is what the AI follows for structure, length and on-screen text;
+ * `look` is the render look (server/render/piece.ts). Example videos are real
+ * outputs of these skills. Users add their own templates from a skill file or
+ * a GitHub repo (Settings -> Template video).
+ */
 export const VIDEO_STYLE_TEMPLATES: VideoStyleTemplate[] = [
 	{
-		id: "fast-drop",
-		name: "Fast-Cut Product Drop",
-		tagline:
-			"Punchy kinetic hooks with whip pans and zoom bursts built for conversions.",
-		pacingLabel: "Snappy · 2.1s/scene",
-		avgSceneDurationSec: 2.1,
+		id: "biografi-explainer",
+		name: "Biografi Editorial",
+		tagline: "Profil tokoh: kartu besar, tag Anton, wipe warna, subtitle burn-in.",
+		description: "Video biografi atau profil tokoh 75 detik bergaya motion graphic editorial.",
+		look: "biografi",
+		source: "builtin",
+		sourceUrl: "https://github.com/dionfananie/kreyator-explainer/tree/main/skills/biografi-explainer",
+		pacingLabel: "Editorial · ±4 dtk/adegan",
+		avgSceneDurationSec: 4.2,
 		defaultTransition: "whip-left",
-		secondaryTransition: "zoom-burst",
-		transitionDurationSec: 0.35,
+		secondaryTransition: "whip-right",
+		transitionDurationSec: 0.5,
 		defaultCaptionStyle: "bold-impact",
-		defaultCaptionPosition: "upper",
+		defaultCaptionPosition: "center",
 		defaultCaptionAnimation: "pop",
-		defaultColorGrade: "vivid-pop",
-		defaultCameraMotion: "zoom-punch",
-		recommendedBeatId: "beat-phonk",
-		previewImageUrl: "/images/scene-product-drop.jpg",
-		aiPromptDirective:
-			"Use ultra-punchy 3-to-5 word hooks, rhythmic whip-pan and zoom-burst transitions, crisp spoken narration lines, and an urgent launch CTA.",
-	},
-	{
-		id: "pov-story",
-		name: "Cinematic POV Story",
-		tagline:
-			"Warm 35mm visual storytelling with film flashes and unhurried pacing.",
-		pacingLabel: "Cinematic · 3.8s/scene",
-		avgSceneDurationSec: 3.8,
-		defaultTransition: "dissolve",
-		secondaryTransition: "film-flash",
-		transitionDurationSec: 0.55,
-		defaultCaptionStyle: "minimal-editorial",
-		defaultCaptionPosition: "lower",
-		defaultCaptionAnimation: "fade",
-		defaultColorGrade: "cinema-warm",
+		defaultColorGrade: "clean",
 		defaultCameraMotion: "zoom-in",
 		recommendedBeatId: "beat-lofi",
-		previewImageUrl: "/images/scene-travel-cinema.jpg",
+		previewImageUrl: "/templates/biografi-pandji-cover.jpg",
+		exampleVideoUrl: "/templates/biografi-pandji.mp4",
 		aiPromptDirective:
-			"Craft an atmospheric first-person narrative arc with sensory voiceover lines, concise subtitles in lower safe zone, and warm golden-hour dissolves.",
+			"Tell one person's life as a chronological story with dates, turning points and a payoff; every scene lands one name, year or role as a bold tag.",
+		skill: `Biografi Editorial (from the biografi-explainer skill)
+- Target 75 seconds: about 150-170 spoken words (68-73 s of voice). If the material is short, add facts you are sure of; never invent numbers, quotes, records or dates. Avoid controversy unless the creator asks.
+- Hook: who this person is in one surprising line (a contrast, a little-known fact), then their story in order: origin, the turn, the breakthrough, what they are known for now, a closing thought.
+- One scene per breath: 8-12 scenes, each with one moment of the life. On-screen text is a bold tag: the person's name, a year, a role or a title (2-5 words, uppercase works), never a full sentence.
+- Visual per scene: a portrait or archive photo moment of that person (where they are, what they do), described so it can be found on Wikimedia or news photos; credit matters.
+- Close with the channel's follow line as the last scene. For the channel "bang oppia" it is exactly: "Mau tau hal-hal menarik lainnya? Follow bang oppia."`,
 	},
 	{
-		id: "kinetic-explainer",
-		name: "Kinetic Hook Explainer",
-		tagline:
-			"Structured problem-to-solution beats with center-stage highlight captions.",
-		pacingLabel: "Balanced · 2.8s/scene",
-		avgSceneDurationSec: 2.8,
+		id: "vox-explainer",
+		name: "Vox Kolase Koran",
+		tagline: "Isu & data: kertas sobek, judul serif, stabilo kuning, satu aksen merah.",
+		description: "Explainer isu atau data 75 detik bergaya kolase kertas koran ala Vox, gerak stop-motion 12 fps.",
+		look: "vox",
+		source: "builtin",
+		sourceUrl: "https://github.com/dionfananie/kreyator-explainer/tree/main/skills/vox-explainer",
+		pacingLabel: "Stop-motion · 4-7 dtk/shot",
+		avgSceneDurationSec: 5.5,
 		defaultTransition: "slide-up",
-		secondaryTransition: "whip-right",
-		transitionDurationSec: 0.4,
-		defaultCaptionStyle: "kinetic-highlight",
-		defaultCaptionPosition: "center",
-		defaultCaptionAnimation: "slide-up",
-		defaultColorGrade: "teal-amber",
-		defaultCameraMotion: "pan-left",
-		recommendedBeatId: "beat-house",
-		previewImageUrl: "/images/scene-creator-desk.jpg",
-		aiPromptDirective:
-			"Open with a contrarian 2-second hook, deliver 3 crisp actionable voiceover takeaways across middle scenes, and close with a save/comment loop trigger.",
-	},
-	{
-		id: "lookbook-editorial",
-		name: "Streetwear Lookbook",
-		tagline:
-			"High-contrast urban editorial rhythm with glitch slices and bold outlines.",
-		pacingLabel: "Rhythmic · 2.4s/scene",
-		avgSceneDurationSec: 2.4,
-		defaultTransition: "glitch-slice",
-		secondaryTransition: "film-flash",
-		transitionDurationSec: 0.35,
-		defaultCaptionStyle: "outline-pop",
+		secondaryTransition: "dissolve",
+		transitionDurationSec: 0.45,
+		defaultCaptionStyle: "minimal-editorial",
 		defaultCaptionPosition: "upper",
-		defaultCaptionAnimation: "type-reveal",
-		defaultColorGrade: "monochrome",
+		defaultCaptionAnimation: "slide-up",
+		defaultColorGrade: "cinema-warm",
 		defaultCameraMotion: "pan-right",
-		recommendedBeatId: "beat-drill",
-		previewImageUrl: "/images/scene-streetwear-lookbook.jpg",
+		recommendedBeatId: "beat-lofi",
+		previewImageUrl: "/templates/vox-kelas-menengah-cover.jpg",
+		exampleVideoUrl: "/templates/vox-kelas-menengah.mp4",
 		aiPromptDirective:
-			"Emphasize silhouette, texture, and urban movement with minimalist editorial labels, sharp glitch cuts, and high-fashion authority.",
+			"Explain an issue with data like a Vox newsprint collage: hook, the numbers, the turn, the consequence, the payoff; one key word per beat gets the highlighter.",
+		skill: `Vox Kolase Koran (from the vox-explainer skill)
+- Target about 75 seconds: 150-175 spoken words. Structure in 6-7 beats plus the CTA: hook under 3 s -> the data -> the turn -> the consequence -> the payoff -> CTA.
+- Each beat has a 2-3 word headline (serif, uppercase) and its key word gets the yellow highlighter; use red only for the one thing that matters most (a stamp like "TURUN", "NAIK", "MITOS").
+- Every number shown on screen needs a real source and year (BPS, IMF, World Bank, official reports). If you are not sure of a number, do not show it; describe the trend instead.
+- Cuts every 4-7 seconds: two shots per beat (wide with the headline, then a detail such as a paper chart, a bill, a stamp, people cut-outs).
+- Treat sensitive social and economic topics fairly: no blaming groups; turn percentages into human stories or absolute numbers.
+- Close with the channel's follow line. For the channel "bang oppia" it is exactly: "Mau tau hal-hal menarik lainnya? Follow bang oppia."`,
 	},
 	{
-		id: "ritual-aesthetic",
-		name: "Morning Ritual Aesthetic",
-		tagline:
-			"Calm lifestyle montage tuned to warm acoustics and gentle dissolves.",
-		pacingLabel: "Calm · 3.4s/scene",
-		avgSceneDurationSec: 3.4,
+		id: "whiteboard-explainer",
+		name: "Whiteboard Spidol",
+		tagline: "Konsep & angka digambar spidol di papan tulis, ganti adegan dengan penghapus.",
+		description: "Explainer konsep atau hitungan 50-90 detik bergaya papan tulis: spidol di tangan, penghapus antar adegan.",
+		look: "whiteboard",
+		source: "builtin",
+		sourceUrl: "https://github.com/dionfananie/kreyator-explainer/tree/main/skills/whiteboard-explainer",
+		pacingLabel: "Gambar tangan · 2-4 dtk/beat",
+		avgSceneDurationSec: 3.5,
 		defaultTransition: "dissolve",
 		secondaryTransition: "slide-up",
-		transitionDurationSec: 0.5,
-		defaultCaptionStyle: "minimal-editorial",
+		transitionDurationSec: 0.6,
+		defaultCaptionStyle: "kinetic-highlight",
 		defaultCaptionPosition: "center",
-		defaultCaptionAnimation: "fade",
-		defaultColorGrade: "cinema-warm",
-		defaultCameraMotion: "zoom-out",
-		recommendedBeatId: "beat-amapiano",
-		previewImageUrl: "/images/scene-coffee-ritual.jpg",
+		defaultCaptionAnimation: "type-reveal",
+		defaultColorGrade: "clean",
+		defaultCameraMotion: "pan-right",
+		recommendedBeatId: "beat-lofi",
+		previewImageUrl: "/templates/whiteboard-rp1-miliar-cover.jpg",
+		exampleVideoUrl: "/templates/whiteboard-rp1-miliar.mp4",
 		aiPromptDirective:
-			"Focus on tactile morning routines, grounded mindfulness cues, serene lowercase captions, and calm voiceover pacing.",
-	},
-	{
-		id: "hyper-energy",
-		name: "Hyper-Retention Montage",
-		tagline: "Rapid dopamine cuts synced to high-BPM synth drops.",
-		pacingLabel: "Rapid · 1.8s/scene",
-		avgSceneDurationSec: 1.8,
-		defaultTransition: "zoom-burst",
-		secondaryTransition: "whip-left",
-		transitionDurationSec: 0.28,
-		defaultCaptionStyle: "bold-impact",
-		defaultCaptionPosition: "center",
-		defaultCaptionAnimation: "pop",
-		defaultColorGrade: "vivid-pop",
-		defaultCameraMotion: "zoom-punch",
-		recommendedBeatId: "beat-hyperpop",
-		previewImageUrl: "/images/scene-fitness-energy.jpg",
-		aiPromptDirective:
-			"Maximize retention with relentless forward momentum, rapid pattern interrupts, bold 2-4 word impact statements, and punchy transitions.",
+			"Explain one concept or calculation as if drawing it live on a whiteboard: question hook, build the idea step by step with arrows and numbers, one emphasised key number, a short takeaway.",
+		skill: `Whiteboard Spidol (from the whiteboard-explainer skill)
+- Length 50-90 seconds, 6-10 beats. The hook (a question or a surprising number) is gone within about 2 seconds; then something new appears every 1-2 seconds.
+- Build the idea step by step like a teacher drawing live: a heading, labels that land on what they label, arrows for cause and flow, a counter or simple chart for numbers.
+- One emphasis moment on the key number or insight (it is written biggest, circled in red). End with a short takeaway line held about a second.
+- On-screen text is marker lettering: headings 2-4 words, labels 1-3 words, key numbers written as digits (Rp1 miliar, 25 tahun). Double-check every calculation and fact shown.
+- When the story moves to a new idea, the board is wiped with the eraser; when it builds on the last idea, keep drawing on the same board.
+- Close with the channel's follow line. For the channel "bang oppia" it is exactly: "Mau tau hal-hal menarik lainnya? Follow bang oppia."`,
 	},
 ];
 
@@ -258,254 +234,53 @@ export const CONTEXT_INSTRUCTION_PRESETS: { label: string; value: string }[] = [
 	},
 ];
 
-export const ELEVENLABS_DEFAULT_VOICES: ElevenLabsVoice[] = [
-	{
-		voiceId: "TxGEqnHWrfWFTfGW9XjX",
-		name: "Josh",
-		tone: "Young · Deep & Punchy",
-		category: "premade",
-		description:
-			"American male creator voice built for fast-paced hooks and product drops.",
-	},
-	{
-		voiceId: "21m00Tcm4TlvDq8ikWAM",
-		name: "Rachel",
-		tone: "Calm · Warm Editorial",
-		category: "premade",
-		description:
-			"Clear, natural American female narration ideal for lifestyle and founder stories.",
-	},
-	{
-		voiceId: "pNInz6obpgDQGcFmaJgB",
-		name: "Adam",
-		tone: "Deep · Documentary Authority",
-		category: "premade",
-		description:
-			"Resonant middle-aged male voice for authoritative explainers and brand films.",
-	},
-	{
-		voiceId: "ErXwobaYiN019PkySvjV",
-		name: "Antoni",
-		tone: "Well-Rounded · Energetic",
-		category: "premade",
-		description:
-			"Crisp, expressive male narrator suited for launch promos and social ads.",
-	},
-	{
-		voiceId: "MF3mGyEYCl7XYWbV9V6O",
-		name: "Elli",
-		tone: "Young · Bright UGC",
-		category: "premade",
-		description:
-			"Expressive young female voice great for relatable TikTok & Reels storytelling.",
-	},
-	{
-		voiceId: "XB0fDUnXU5powFXDhCwa",
-		name: "Charlotte",
-		tone: "Smooth · Refined Luxury",
-		category: "premade",
-		description:
-			"Composed English-Swedish female voice for fashion, rituals, and lookbooks.",
-	},
-	{
-		voiceId: "TX3LPaxmHKxFdv7VOQHJ",
-		name: "Liam",
-		tone: "Articulate · Modern Creator",
-		category: "premade",
-		description:
-			"Neutral, clean male creator voice for tutorials and SaaS walkthroughs.",
-	},
-	{
-		voiceId: "XrExE9yKIg1WjnnlVkGX",
-		name: "Matilda",
-		tone: "Warm · Friendly Storyteller",
-		category: "premade",
-		description:
-			"Upbeat, inviting female voice for educational carousels and brand stories.",
-	},
-	{
-		voiceId: "N2lVS1w4EtoT3dr4eOWO",
-		name: "Callum",
-		tone: "Gritty · High-Impact",
-		category: "premade",
-		description:
-			"Intense, textured male voice tailored for bold drops and fitness reels.",
-	},
-	{
-		voiceId: "onwK4e9ZLuTAKqWW03F9",
-		name: "Daniel",
-		tone: "British · Crisp Presenter",
-		category: "premade",
-		description:
-			"Polished British male voice for high-trust reviews and editorial briefings.",
-	},
-];
-
-export const VOICEOVER_VOICES: { id: string; label: string; tone: string }[] =
-	ELEVENLABS_DEFAULT_VOICES.map((v) => ({
-		id: v.voiceId,
-		label: v.name,
-		tone: v.tone,
-	}));
-
+/**
+ * How the narration is delivered. The voice itself always comes from the
+ * user's ElevenLabs account (Indonesian voices); a style only sets
+ * ElevenLabs voice_settings (stability, style exaggeration, speed).
+ */
 export const VO_STYLE_TEMPLATES: VoStyleTemplate[] = [
 	{
 		id: "vo-high-retention",
-		name: "High-Retention Creator",
-		voiceName: "Josh",
-		elevenLabsVoiceId: "TxGEqnHWrfWFTfGW9XjX",
-		elevenLabsVoiceName: "Josh (ElevenLabs)",
-		toneLabel: "Fast · Punchy Hook",
-		stylePrompt:
-			"Crisp, fast-paced, high-retention TikTok and Reels creator voice with sharp hook emphasis",
+		name: "Cepat & Nendang",
+		toneLabel: "Cepat · Hook tajam",
+		stylePrompt: "Tempo cepat, penekanan kuat di hook, cocok untuk TikTok dan Reels",
+		voiceSettings: { stability: 0.35, similarity_boost: 0.8, style: 0.45, speed: 1.1, use_speaker_boost: true },
 	},
 	{
 		id: "vo-warm-editorial",
-		name: "Warm Editorial Storyteller",
-		voiceName: "Rachel",
-		elevenLabsVoiceId: "21m00Tcm4TlvDq8ikWAM",
-		elevenLabsVoiceName: "Rachel (ElevenLabs)",
-		toneLabel: "Warm · Authentic",
-		stylePrompt:
-			"Warm, grounded, editorial founder voice with natural conversational pacing",
+		name: "Hangat Bercerita",
+		toneLabel: "Hangat · Natural",
+		stylePrompt: "Hangat dan santai seperti ngobrol, tempo natural",
+		voiceSettings: { stability: 0.5, similarity_boost: 0.75, style: 0.25, speed: 1.0, use_speaker_boost: true },
 	},
 	{
 		id: "vo-deep-authority",
-		name: "Deep Documentary Authority",
-		voiceName: "Adam",
-		elevenLabsVoiceId: "pNInz6obpgDQGcFmaJgB",
-		elevenLabsVoiceName: "Adam (ElevenLabs)",
-		toneLabel: "Deep · Confident",
-		stylePrompt:
-			"Calm, authoritative documentary narrator with confident low-register clarity",
+		name: "Dokumenter Berwibawa",
+		toneLabel: "Tenang · Meyakinkan",
+		stylePrompt: "Narator dokumenter yang tenang, jelas, dan berwibawa",
+		voiceSettings: { stability: 0.7, similarity_boost: 0.8, style: 0.15, speed: 0.95, use_speaker_boost: true },
 	},
 	{
 		id: "vo-bold-trailer",
-		name: "Bold Product Launch",
-		voiceName: "Callum",
-		elevenLabsVoiceId: "N2lVS1w4EtoT3dr4eOWO",
-		elevenLabsVoiceName: "Callum (ElevenLabs)",
-		toneLabel: "Bold · High-Impact",
-		stylePrompt:
-			"Bold, high-impact launch announcement narrator with urgent drop energy",
+		name: "Lantang & Berenergi",
+		toneLabel: "Lantang · Mendesak",
+		stylePrompt: "Energi tinggi seperti pengumuman peluncuran produk",
+		voiceSettings: { stability: 0.3, similarity_boost: 0.8, style: 0.6, speed: 1.08, use_speaker_boost: true },
 	},
 	{
 		id: "vo-bright-ugc",
-		name: "Bright Conversational UGC",
-		voiceName: "Elli",
-		elevenLabsVoiceId: "MF3mGyEYCl7XYWbV9V6O",
-		elevenLabsVoiceName: "Elli (ElevenLabs)",
-		toneLabel: "Friendly · Casual",
-		stylePrompt:
-			"Bright, friendly, casual creator-to-camera UGC delivery that feels spontaneous",
+		name: "Ceria Santai",
+		toneLabel: "Ramah · Kasual",
+		stylePrompt: "Ceria dan spontan seperti kreator yang bicara ke kamera",
+		voiceSettings: { stability: 0.4, similarity_boost: 0.75, style: 0.4, speed: 1.04, use_speaker_boost: true },
 	},
 	{
 		id: "vo-calm-ritual",
-		name: "Calm Aesthetic Ritual",
-		voiceName: "Charlotte",
-		elevenLabsVoiceId: "XB0fDUnXU5powFXDhCwa",
-		elevenLabsVoiceName: "Charlotte (ElevenLabs)",
-		toneLabel: "Soft · Unhurried",
-		stylePrompt:
-			"Soft, calm, unhurried aesthetic voiceover for mindful lifestyle and morning ritual montages",
-	},
-];
-
-export const INITIAL_SCENES: SceneClip[] = [
-	{
-		id: "scene-1",
-		title: "01 · Hook Reveal",
-		visualPrompt:
-			"Tight macro shot of matte obsidian sneaker resting on dark basalt stone.",
-		narrationLine:
-			"Stop scrolling. Five hundred numbered pairs drop this Friday and zero restocks are coming.",
-		hookBadge: "0-2s Hook",
-		durationSec: 3.4,
-		mediaType: "image",
-		mediaUrl: "/images/scene-product-drop.jpg",
-		assetCategory: "product",
-		cameraMotion: "zoom-punch",
-		colorGrade: "clean",
-		transitionOut: { type: "whip-left", durationSec: 0.35 },
-		caption: {
-			text: "STOP SCROLLING FOR THIS DROP",
-			subtext: "500 numbered pairs · Zero restocks",
-			style: "bold-impact",
-			position: "upper",
-			animation: "pop",
-		},
-		accentColor: "#FF2E54",
-	},
-	{
-		id: "scene-2",
-		title: "02 · Craft & Studio",
-		visualPrompt:
-			"Behind-the-scenes color suite and hardware workbench at night.",
-		narrationLine:
-			"We spent eight months refining every matte seam inside late-night studio sessions.",
-		hookBadge: "Proof Beat",
-		durationSec: 3.4,
-		mediaType: "image",
-		mediaUrl: "/images/scene-creator-desk.jpg",
-		assetCategory: "desk",
-		cameraMotion: "pan-left",
-		colorGrade: "teal-amber",
-		transitionOut: { type: "zoom-burst", durationSec: 0.35 },
-		caption: {
-			text: "BUILT IN LATE-NIGHT STUDIO SESSIONS",
-			subtext: "Every stitch tested under pressure",
-			style: "kinetic-highlight",
-			position: "center",
-			animation: "slide-up",
-		},
-		accentColor: "#3B82F6",
-	},
-	{
-		id: "scene-3",
-		title: "03 · Street Motion",
-		visualPrompt:
-			"Twilight crosswalk movement showing silhouette and drape in rain.",
-		narrationLine:
-			"Engineered with a weather-sealed upper that holds up on rain-slicked city streets.",
-		hookBadge: "In Motion",
-		durationSec: 3.4,
-		mediaType: "image",
-		mediaUrl: "/images/scene-streetwear-lookbook.jpg",
-		assetCategory: "streetwear",
-		cameraMotion: "pan-right",
-		colorGrade: "cinema-warm",
-		transitionOut: { type: "film-flash", durationSec: 0.4 },
-		caption: {
-			text: "ENGINEERED FOR CITY RAIN & LATE NIGHTS",
-			subtext: "Waterproof shell · Matte finish",
-			style: "outline-pop",
-			position: "lower",
-			animation: "type-reveal",
-		},
-		accentColor: "#FF2E54",
-	},
-	{
-		id: "scene-4",
-		title: "04 · Performance Payoff",
-		visualPrompt: "Full sprint under overhead track spotlights.",
-		narrationLine:
-			"Early access opens Friday at nine. Comment DROP and we will send your private link.",
-		hookBadge: "CTA Payoff",
-		durationSec: 3.6,
-		mediaType: "image",
-		mediaUrl: "/images/scene-fitness-energy.jpg",
-		assetCategory: "fitness",
-		cameraMotion: "zoom-in",
-		colorGrade: "vivid-pop",
-		transitionOut: { type: "dissolve", durationSec: 0.35 },
-		caption: {
-			text: "EARLY ACCESS OPENS FRIDAY 9AM",
-			subtext: 'Comment "DROP" for the private link',
-			style: "bold-impact",
-			position: "center",
-			animation: "pop",
-		},
-		accentColor: "#FF2E54",
+		name: "Lembut & Pelan",
+		toneLabel: "Lembut · Tidak terburu-buru",
+		stylePrompt: "Lembut, tenang, dan pelan untuk konten estetik",
+		voiceSettings: { stability: 0.75, similarity_boost: 0.75, style: 0.1, speed: 0.9, use_speaker_boost: false },
 	},
 ];
 
@@ -514,9 +289,6 @@ export function getDefaultScheduledLocalIso(): string {
 	const pad = (n: number) => String(n).padStart(2, "0");
 	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
-
-// Fixed timestamp so server-rendered sample rows match the client on hydration.
-export const SAMPLE_SCHEDULED_AT = "2026-11-20T09:00";
 
 export function createDefaultPublishSettings(
 	platform: PlatformTarget = "both",
@@ -539,175 +311,3 @@ export function createDefaultPublishSettings(
 		scheduledAt,
 	};
 }
-
-export const INITIAL_PUBLISH_KIT: PublishKit = {
-	captionCopy:
-		'Built from late-night prototypes to Friday’s 500-pair drop. Matte basalt finish, weather-sealed upper, zero restocks once the vault closes. Comment "DROP" and I’ll DM the early-access link before public release.',
-	hashtags: [
-		"#ProductDrop",
-		"#StreetwearDesign",
-		"#LimitedRelease",
-		"#StudioBehindTheScenes",
-		"#ReelsCreative",
-		"#TikTokFinds",
-	],
-	pinnedComment:
-		'Vault opens Friday 9:00 AM EST. Drop "DROP" below for early access.',
-	coverTitle: "500 PAIRS ONLY · FRIDAY 9AM",
-	coverImageUrl: "/images/scene-product-drop.jpg",
-	contextAlignmentNotes: [
-		"2-second pattern-interrupt hook placed in upper safe zone",
-		"Shows studio craftsmanship before street motion proof",
-		"Direct comment-trigger CTA tuned for TikTok & Reels saves",
-	],
-};
-
-export const INITIAL_BATCH_ITEMS: ContentItem[] = [
-	{
-		id: "item-starter-1",
-		title: "Matte Basalt 500-Pair Drop",
-		hookLine: "Stop scrolling for Friday’s 500-pair vault release.",
-		angleRationale:
-			"Leads with strict scarcity and late-night studio proof before a comment-trigger CTA.",
-		platform: "both",
-		goal: "product-drop",
-		contextInstruction: CONTEXT_INSTRUCTION_PRESETS[0].value,
-		styleId: "fast-drop",
-		voStyleId: "vo-high-retention",
-		beatId: "beat-phonk",
-		targetDurationSec: 14,
-		status: "storyboard_ready",
-		approved: true,
-		scenes: INITIAL_SCENES,
-		audioTrack: null,
-		voiceover: null,
-		voiceoverScript: INITIAL_SCENES.map((s) => s.narrationLine).join(" "),
-		voiceName: "Josh",
-		elevenLabsVoiceId: "TxGEqnHWrfWFTfGW9XjX",
-		voiceStylePrompt:
-			"Crisp, fast-paced, high-retention TikTok and Reels creator voice with sharp hook emphasis",
-		publishKit: INITIAL_PUBLISH_KIT,
-		publishSettings: createDefaultPublishSettings("both", SAMPLE_SCHEDULED_AT),
-		renderedMp4: null,
-	},
-	{
-		id: "item-starter-2",
-		title: "6AM Concrete Pour-Over Ritual",
-		hookLine: "Why the quietest five minutes of my morning happen at 6AM.",
-		angleRationale:
-			"Aesthetic sensory hook designed for high completion rates and saves on Reels.",
-		platform: "reels",
-		goal: "brand-story",
-		contextInstruction: CONTEXT_INSTRUCTION_PRESETS[1].value,
-		styleId: "ritual-aesthetic",
-		voStyleId: "vo-calm-ritual",
-		beatId: "beat-amapiano",
-		targetDurationSec: 18,
-		status: "queued",
-		approved: false,
-		scenes: [],
-		audioTrack: null,
-		voiceover: null,
-		voiceoverScript: "",
-		voiceName: "Charlotte",
-		elevenLabsVoiceId: "XB0fDUnXU5powFXDhCwa",
-		voiceStylePrompt:
-			"Soft, calm, unhurried aesthetic voiceover for mindful lifestyle and morning ritual montages",
-		publishKit: {
-			captionCopy: "Five quiet minutes before the inbox wakes up.",
-			hashtags: [
-				"#MorningRitual",
-				"#PourOverCoffee",
-				"#MinimalistLiving",
-				"#ReelsAesthetic",
-			],
-			pinnedComment: "Which brew method is your daily non-negotiable?",
-			coverTitle: "6AM POUR-OVER RITUAL",
-			coverImageUrl: "/images/scene-coffee-ritual.jpg",
-			contextAlignmentNotes: ["Lowercase editorial tone", "Golden hour pacing"],
-		},
-		publishSettings: createDefaultPublishSettings("reels", SAMPLE_SCHEDULED_AT),
-		renderedMp4: null,
-	},
-	{
-		id: "item-starter-3",
-		title: "Shibuya Rain Coat Lookbook",
-		hookLine: "Three silhouettes built for wet asphalt and midnight transit.",
-		angleRationale:
-			"High-contrast editorial lookbook format highlighting fabric drape in motion.",
-		platform: "tiktok",
-		goal: "viral-reach",
-		contextInstruction: CONTEXT_INSTRUCTION_PRESETS[3].value,
-		styleId: "lookbook-editorial",
-		voStyleId: "vo-deep-authority",
-		beatId: "beat-drill",
-		targetDurationSec: 15,
-		status: "queued",
-		approved: false,
-		scenes: [],
-		audioTrack: null,
-		voiceover: null,
-		voiceoverScript: "",
-		voiceName: "Adam",
-		elevenLabsVoiceId: "pNInz6obpgDQGcFmaJgB",
-		voiceStylePrompt:
-			"Calm, authoritative documentary narrator with confident low-register clarity",
-		publishKit: {
-			captionCopy: "Autumn/Winter transit capsule, rain-tested across Tokyo.",
-			hashtags: [
-				"#StreetwearLookbook",
-				"#Outerwear",
-				"#TokyoStyle",
-				"#MenswearReels",
-			],
-			pinnedComment: 'Drop "COAT" for sizing & fabric specs.',
-			coverTitle: "SHIBUYA TRANSIT CAPSULE",
-			coverImageUrl: "/images/scene-streetwear-lookbook.jpg",
-			contextAlignmentNotes: [
-				"High-contrast monochrome grade",
-				"Glitch slice pacing",
-			],
-		},
-		publishSettings: createDefaultPublishSettings(
-			"tiktok",
-			SAMPLE_SCHEDULED_AT,
-		),
-		renderedMp4: null,
-	},
-	{
-		id: "item-starter-4",
-		title: "Weekend Trail Run Gear Check",
-		hookLine: "Everything in my vest for a 20K, and what I left at home.",
-		angleRationale:
-			"Packing-list format that invites saves and comment-section debate.",
-		platform: "both",
-		goal: "education",
-		contextInstruction: CONTEXT_INSTRUCTION_PRESETS[0].value,
-		styleId: "fast-drop",
-		voStyleId: "vo-high-retention",
-		beatId: "beat-phonk",
-		targetDurationSec: 16,
-		status: "error",
-		approved: false,
-		errorMessage:
-			"Voiceover failed: ElevenLabs rejected the API key (sample error).",
-		scenes: INITIAL_SCENES,
-		audioTrack: null,
-		voiceover: null,
-		voiceoverScript: "",
-		voiceName: "Josh",
-		elevenLabsVoiceId: "TxGEqnHWrfWFTfGW9XjX",
-		voiceStylePrompt:
-			"Crisp, fast-paced, high-retention TikTok and Reels creator voice with sharp hook emphasis",
-		publishKit: {
-			captionCopy: "The 20K vest list, trimmed down.",
-			hashtags: ["#TrailRunning", "#GearCheck", "#RunTok"],
-			pinnedComment: "What is the one item you never run without?",
-			coverTitle: "THE 20K VEST LIST",
-			coverImageUrl: "/images/scene-fitness-energy.jpg",
-			contextAlignmentNotes: ["Packing-list pacing"],
-		},
-		publishSettings: createDefaultPublishSettings("both", SAMPLE_SCHEDULED_AT),
-		renderedMp4: null,
-	},
-];

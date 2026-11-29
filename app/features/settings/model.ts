@@ -23,6 +23,18 @@ export interface ProjectDefaults {
 	autoCaption: boolean;
 	confirmPost: boolean;
 	voStyleId: string | null;
+	/** Automation: a new script continues to the storyboard without waiting for the user. */
+	autoApproveScript: boolean;
+	/**
+	 * Automation: when confirmPost is off, a rendered video is published through
+	 * Tebar to these accounts. TikTok privacy and YouTube made-for-kids are the
+	 * user's own answers; without them auto publish stays off for that platform.
+	 */
+	publishAccounts: string[];
+	tiktokPrivacy: string | null;
+	youtubeMadeForKids: boolean | null;
+	/** "now" right after render, or "time" at the default posting time. */
+	publishWhen: "now" | "time";
 }
 
 export interface UserSettings {
@@ -50,12 +62,17 @@ export const DEFAULT_LLM_PREFS: LlmPrefs = {
 
 export const DEFAULT_PROJECT_DEFAULTS: ProjectDefaults = {
 	fmt: "60",
-	tpl: "fast-drop",
+	tpl: "biografi-explainer",
 	plats: [],
 	time: "19:00",
 	autoCaption: true,
 	confirmPost: true,
 	voStyleId: null,
+	autoApproveScript: false,
+	publishAccounts: [],
+	tiktokPrivacy: null,
+	youtubeMadeForKids: null,
+	publishWhen: "now",
 };
 
 export interface SettingsPatch {
@@ -68,42 +85,21 @@ export interface SettingsPatch {
 
 // ---- connectors (API view) ----
 
-export type ConnectorStateView =
-	| "connected"
-	| "not_installed"
-	| "signed_out"
-	| "error"
-	| "unknown";
+export type ConnectorStateView = "connected" | "signed_out" | "error" | "unknown";
 
 export interface ConnectorView {
 	provider: string;
 	state: ConnectorStateView;
-	method: "cli" | "key";
+	/** product: Kreyator's key, Connect only switches it on. user_key: the user's own key. */
+	method: "product" | "user_key";
+	/** False when the server has no key for this connector yet. */
+	available: boolean;
+	/** user_key connectors: linked through an OAuth sign-in or a pasted API key. */
+	linkedVia?: "oauth" | "key" | null;
 	detail: string | null;
 	checkedAt: number | null;
 }
 
-export interface RunnerView {
-	id: string;
-	name: string;
-	platform: string;
-	version: string | null;
-	lastSeenAt: number | null;
-	online: boolean;
-}
-
 export interface ConnectorsResponse {
-	runners: RunnerView[];
 	connectors: ConnectorView[];
-}
-
-export interface JobView {
-	id: string;
-	kind: string;
-	state: "queued" | "running" | "succeeded" | "failed" | "cancelled";
-	provider: string | null;
-	result: { message?: string; reply?: string } | null;
-	errorCode: string | null;
-	errorMessage: string | null;
-	runnerOnline: boolean;
 }

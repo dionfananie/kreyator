@@ -13,6 +13,8 @@ export default defineConfig({
 				rspack: {
 					// The Worker entry must stay ESM so workerd can import it.
 					externalsType: "module",
+					// workerd provides `cloudflare:*` modules (Workflows, etc.) at runtime.
+					externals: [/^cloudflare:/],
 					output: {
 						chunkFormat: "module",
 						chunkLoading: "import",

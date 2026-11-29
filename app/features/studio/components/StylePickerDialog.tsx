@@ -1,14 +1,18 @@
-import { useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Search, X } from "lucide-react";
 
-import { VIDEO_STYLE_TEMPLATES, VO_STYLE_TEMPLATES } from "../presets";
+import { VO_STYLE_TEMPLATES } from "../presets";
 import { TemplatePreview } from "./TemplatePreview";
 import { VoiceSampleButton, VoiceSampleError } from "./VoiceSampleButton";
-import type { StylePreviewRequest } from "../types";
+import type { ElevenLabsVoice, StylePreviewRequest } from "../types";
+import { allVideoTemplates, useVideoTemplates } from "../video-templates";
 
 interface StylePickerDialogProps {
 	request: StylePreviewRequest;
 	onClose: () => void;
+	/** Voices to choose from: the user's ElevenLabs account when connected, else the built-in list. */
+	voices: ElevenLabsVoice[];
+	voicesFromAccount: boolean;
 }
 
 // Template picker behind every "select style" control. Samples (audio and
@@ -16,11 +20,23 @@ interface StylePickerDialogProps {
 export function StylePickerDialog({
 	request,
 	onClose,
+	voices,
+	voicesFromAccount,
 }: StylePickerDialogProps) {
 	const dialogRef = useRef<HTMLDialogElement>(null);
+	useVideoTemplates();
 	const [tab, setTab] = useState(request.tab);
 	const [styleId, setStyleId] = useState(request.styleId);
 	const [voStyleId, setVoStyleId] = useState(request.voStyleId);
+	const [voiceId, setVoiceId] = useState(request.elevenLabsVoiceId || "");
+	const [query, setQuery] = useState("");
+	const shownVoices = useMemo(() => {
+		const q = query.trim().toLowerCase();
+		return q
+			? voices.filter((v) => `${v.name} ${v.tone} ${v.category}`.toLowerCase().includes(q))
+			: voices;
+	}, [voices, query]);
+	const chosenVoice = voices.find((v) => v.voiceId === voiceId);
 
 	useEffect(() => {
 		const dialog = dialogRef.current;
@@ -31,12 +47,7 @@ export function StylePickerDialog({
 		if (tab === "video") {
 			request.onApplyStyle(styleId);
 		} else {
-			const vo = VO_STYLE_TEMPLATES.find((v) => v.id === voStyleId);
-			request.onApplyVoStyle(
-				voStyleId,
-				vo?.elevenLabsVoiceId,
-				vo?.elevenLabsVoiceName,
-			);
+			request.onApplyVoStyle(voStyleId, chosenVoice?.voiceId, chosenVoice?.name);
 		}
 		onClose();
 	};
@@ -108,8 +119,8 @@ export function StylePickerDialog({
 							<TemplatePreview
 								key={styleId}
 								template={
-									VIDEO_STYLE_TEMPLATES.find((v) => v.id === styleId) ??
-									VIDEO_STYLE_TEMPLATES[0]
+									allVideoTemplates().find((v) => v.id === styleId) ??
+									allVideoTemplates()[0]
 								}
 								autoPlay
 							/>
@@ -119,7 +130,7 @@ export function StylePickerDialog({
 							aria-label="Video style"
 							className="grid flex-1 grid-cols-1 content-start gap-2"
 						>
-							{VIDEO_STYLE_TEMPLATES.map((tpl) => (
+							{allVideoTemplates().map((tpl) => (
 								<label
 									key={tpl.id}
 									className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-accent ${
@@ -160,46 +171,102 @@ export function StylePickerDialog({
 						</div>
 					</div>
 				) : (
-					<div
-						role="radiogroup"
-						aria-label="Voice style"
-						className="grid grid-cols-1 gap-2 sm:grid-cols-2"
-					>
-						{VO_STYLE_TEMPLATES.map((vo) => (
-							<div key={vo.id} className="relative">
-								<label
-									className={`block cursor-pointer rounded-xl border p-3 pr-14 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-accent ${
-										voStyleId === vo.id
-											? "border-accent bg-raised"
-											: "border-line bg-raised/60 hover:border-line-strong"
-									}`}
-								>
-									<input
-										type="radio"
-										name="vo-style"
-										value={vo.id}
-										checked={voStyleId === vo.id}
-										onChange={() => setVoStyleId(vo.id)}
-										className="sr-only"
-									/>
-									<span className="block truncate text-sm font-semibold">
-										{vo.name}
-									</span>
-									<span className="mt-0.5 block text-xs text-ink-muted">
-										{vo.elevenLabsVoiceName} · {vo.toneLabel}
-									</span>
-								</label>
-								<div className="absolute right-2 top-2">
-									<VoiceSampleButton
-										voiceId={vo.elevenLabsVoiceId}
-										name={vo.elevenLabsVoiceName}
-									/>
-								</div>
-								<div className="px-3 pb-1">
-									<VoiceSampleError voiceId={vo.elevenLabsVoiceId} />
-								</div>
+					<div className="space-y-5">
+						<section>
+							<h3 className="mb-2 text-xs font-semibold text-ink-soft">Gaya penyampaian</h3>
+							<div role="radiogroup" aria-label="Voice style" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+								{VO_STYLE_TEMPLATES.map((vo) => (
+									<label
+										key={vo.id}
+										className={`block cursor-pointer rounded-xl border p-3 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-accent ${
+											voStyleId === vo.id
+												? "border-accent bg-raised"
+												: "border-line bg-raised/60 hover:border-line-strong"
+										}`}
+									>
+										<input
+											type="radio"
+											name="vo-style"
+											value={vo.id}
+											checked={voStyleId === vo.id}
+											onChange={() => setVoStyleId(vo.id)}
+											className="sr-only"
+										/>
+										<span className="block truncate text-sm font-semibold">{vo.name}</span>
+										<span className="mt-0.5 block text-xs text-ink-muted">{vo.toneLabel}</span>
+									</label>
+								))}
 							</div>
-						))}
+						</section>
+
+						<section>
+							<div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+								<h3 className="text-xs font-semibold text-ink-soft">
+									Suara Indonesia dari akun ElevenLabs-mu{voicesFromAccount ? ` (${voices.length})` : ""}
+								</h3>
+								<label className="relative">
+									<span className="sr-only">Cari suara</span>
+									<Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-ink-faint" aria-hidden="true" />
+									<input
+										type="search"
+										value={query}
+										onChange={(e) => setQuery(e.target.value)}
+										placeholder="Cari suara…"
+										className="min-h-8 w-44 rounded-md border border-line bg-raised pl-7 pr-2 text-xs text-ink placeholder-ink-faint focus:border-accent focus:outline-none"
+									/>
+								</label>
+							</div>
+							{!voicesFromAccount ? (
+								<p className="mb-2 text-xs text-ink-muted">
+									Hubungkan ElevenLabs di Settings → Connector untuk memilih suara. Tanpa ElevenLabs, video dirender tanpa voice over.
+								</p>
+							) : voices.length === 0 ? (
+								<p className="mb-2 text-xs text-ink-muted">
+									Belum ada suara Indonesia di akun ElevenLabs-mu. Tambahkan dari Voice Library ElevenLabs (filter bahasa Indonesia), lalu buka lagi dialog ini.
+								</p>
+							) : (
+								<p className="mb-2 text-xs text-ink-muted">
+									Hanya suara berbahasa Indonesia dan suara milikmu (klon) yang ditampilkan.
+									{!voiceId && " Belum memilih: voice over memakai suara pertama di daftar ini."}
+								</p>
+							)}
+							<div role="radiogroup" aria-label="Suara" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+								{shownVoices.map((v) => (
+									<div key={v.voiceId} className="relative">
+										<label
+											className={`block cursor-pointer rounded-xl border p-3 pr-14 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-accent ${
+												voiceId === v.voiceId
+													? "border-accent bg-raised"
+													: "border-line bg-raised/60 hover:border-line-strong"
+											}`}
+										>
+											<input
+												type="radio"
+												name="vo-voice"
+												value={v.voiceId}
+												checked={voiceId === v.voiceId}
+												onChange={() => setVoiceId(v.voiceId)}
+												className="sr-only"
+											/>
+											<span className="block truncate text-sm font-semibold">{v.name}</span>
+											<span className="mt-0.5 block truncate text-xs text-ink-muted">
+												{v.own ? "Suara milikmu · " : ""}
+												{v.tone}
+											</span>
+										</label>
+										<div className="absolute right-2 top-2">
+											<VoiceSampleButton voiceId={v.voiceId} name={v.name} previewUrl={v.previewUrl} />
+										</div>
+										<div className="px-3 pb-1">
+											<VoiceSampleError voiceId={v.voiceId} />
+										</div>
+									</div>
+								))}
+								{voices.length > 0 && shownVoices.length === 0 && (
+									<p className="text-xs text-ink-muted">Tidak ada suara yang cocok.</p>
+								)}
+							</div>
+						</section>
 					</div>
 				)}
 			</div>

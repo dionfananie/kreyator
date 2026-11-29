@@ -139,6 +139,15 @@
 		transform: none;
 	}
 }
+/* Indeterminate progress bar (render in progress). */
+@keyframes kz-indeterminate {
+	from {
+		transform: translateX(-100%);
+	}
+	to {
+		transform: translateX(300%);
+	}
+}
 @keyframes kz-in-dissolve {
 	from {
 		opacity: 0;

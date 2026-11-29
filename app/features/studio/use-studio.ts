@@ -1,7 +1,7 @@
 import { useOutletContext } from "react-router";
 
-import type { StudioDemo } from "./use-studio-demo";
+import type { Studio } from "./use-studio-api";
 
 export function useStudio() {
-	return useOutletContext<StudioDemo>();
+	return useOutletContext<Studio>();
 }

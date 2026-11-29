@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Clapperboard, Pause, Play, RotateCcw } from "lucide-react";
+import { Clapperboard, Loader2, Pause, Play, RotateCcw } from "lucide-react";
 
 import type { ContentItem, VideoStyleTemplate } from "../types";
 import { CAPTION_CLASS, POSITION_CLASS } from "./TemplatePreview";
@@ -39,6 +39,54 @@ export function RenderedPreview({ item, template }: RenderedPreviewProps) {
 	};
 
 	const started = run > 0;
+	const rendering = item.activeKind === "render";
+
+	// While the render runs: a loading state, over the previous video when there is one.
+	const loading = rendering ? (
+		<div
+			role="status"
+			className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/70 px-4 text-center backdrop-blur-[2px]"
+		>
+			<span className="relative flex size-12 items-center justify-center">
+				<span className="absolute inset-0 animate-ping rounded-full bg-accent/30" aria-hidden="true" />
+				<Loader2 className="relative size-7 animate-spin text-white" aria-hidden="true" />
+			</span>
+			<p className="text-xs font-semibold text-white">{item.activeStep ?? "Merender video"}…</p>
+			<p className="text-[11px] leading-snug text-white/70">
+				{item.renderedMp4 ? "Video lama tetap ada sampai render baru selesai." : "Video muncul di sini begitu selesai."}
+			</p>
+			<span className="h-1 w-3/4 overflow-hidden rounded-full bg-white/15" aria-hidden="true">
+				<span className="block h-full w-1/3 animate-[kz-indeterminate_1.4s_ease-in-out_infinite] rounded-full bg-accent" />
+			</span>
+		</div>
+	) : null;
+
+	// A real MP4 from the render service wins over the simulated scene preview.
+	if (item.renderedMp4?.mp4Url) {
+		return (
+			<div className="relative mx-auto aspect-[9/16] w-full overflow-hidden rounded-xl border border-line bg-black">
+				<video
+					key={item.renderedMp4.exportId}
+					src={item.renderedMp4.mp4Url}
+					controls={!rendering}
+					playsInline
+					preload="metadata"
+					aria-label={`Video ${item.title}`}
+					className="absolute inset-0 size-full object-cover"
+				/>
+				{loading}
+			</div>
+		);
+	}
+
+	if (rendering) {
+		return (
+			<div className="relative mx-auto aspect-[9/16] w-full overflow-hidden rounded-xl border border-line bg-canvas">
+				<div className="absolute inset-0 animate-pulse bg-gradient-to-b from-raised to-canvas" aria-hidden="true" />
+				{loading}
+			</div>
+		);
+	}
 
 	if (scenes.length === 0) {
 		return (

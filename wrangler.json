@@ -19,6 +19,38 @@
 			"class_name": "ContentWorkflow"
 		}
 	],
+	"containers": [
+		{
+			"class_name": "RenderContainer",
+			"image": "./render/Dockerfile",
+			"image_build_context": "./render",
+			"instance_type": "standard-2",
+			"max_instances": 2
+		}
+	],
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "RENDER",
+				"class_name": "RenderContainer"
+			}
+		]
+	},
+	"migrations": [
+		{
+			"tag": "v1-render-container",
+			"new_sqlite_classes": ["RenderContainer"]
+		}
+	],
+	"r2_buckets": [
+		{
+			"binding": "MEDIA",
+			"bucket_name": "kreyator-media"
+		}
+	],
+	"dev": {
+		"enable_containers": false
+	},
 	"d1_databases": [
 		{
 			"binding": "DB",

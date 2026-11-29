@@ -17,11 +17,13 @@ export async function api<T = unknown>(
 	init: { method?: string; body?: unknown } = {},
 ): Promise<T> {
 	let res: Response;
+	// Files go as they are (FormData for uploads, a File/Blob as a raw body); everything else as JSON.
+	const raw = init.body instanceof FormData || init.body instanceof Blob;
 	try {
 		res = await fetch(path, {
 			method: init.method ?? "GET",
-			headers: init.body ? { "Content-Type": "application/json" } : undefined,
-			body: init.body ? JSON.stringify(init.body) : undefined,
+			headers: init.body && !raw ? { "Content-Type": "application/json" } : init.body instanceof Blob ? { "Content-Type": init.body.type || "application/octet-stream" } : undefined,
+			body: init.body ? (raw ? (init.body as BodyInit) : JSON.stringify(init.body)) : undefined,
 			credentials: "same-origin",
 		});
 	} catch {

@@ -5,6 +5,8 @@ export type ContentGoal =
 
 export type ContentItemStatus =
 	| "queued"
+	/** A script exists and waits for (or has) the user's approval. */
+	| "script_review"
 	| "storyboard_ready"
 	| "voiceover_ready"
 	| "rendered"
@@ -70,10 +72,22 @@ export interface SceneClip {
 	accentColor: string;
 }
 
+/** Render look a template builds on (server/render/piece.ts). */
+export type TemplateLook = "biografi" | "vox" | "whiteboard";
+
 export interface VideoStyleTemplate {
 	id: string;
 	name: string;
 	tagline: string;
+	/** Longer description shown in the template list. */
+	description?: string;
+	look: TemplateLook;
+	/** Instructions the AI follows for this template (from the skill). */
+	skill: string;
+	source: "builtin" | "upload" | "github";
+	sourceUrl?: string | null;
+	/** A real video made with this template. */
+	exampleVideoUrl?: string | null;
 	pacingLabel: string;
 	avgSceneDurationSec: number;
 	defaultTransition: TransitionType;
@@ -196,16 +210,25 @@ export interface ElevenLabsVoice {
 	category: string;
 	description?: string;
 	previewUrl?: string;
+	/** ElevenLabs marks this voice as Indonesian. */
+	indonesian?: boolean;
+	/** The user's own voice (cloned, generated). */
+	own?: boolean;
 }
 
 export interface VoStyleTemplate {
 	id: string;
 	name: string;
-	voiceName: string;
-	elevenLabsVoiceId: string;
-	elevenLabsVoiceName: string;
 	toneLabel: string;
 	stylePrompt: string;
+	/** ElevenLabs voice_settings for this delivery. */
+	voiceSettings: {
+		stability: number;
+		similarity_boost: number;
+		style: number;
+		speed: number;
+		use_speaker_boost: boolean;
+	};
 }
 
 export interface ContentItem {
@@ -235,6 +258,37 @@ export interface ContentItem {
 	renderedMp4: RenderedMp4State | null;
 	scheduledJobId?: string;
 	publishResult?: string;
+	/** Latest script from the server, once one was generated. */
+	script?: { hook: string; body: string; cta: string; approved: boolean; version: number } | null;
+	/** What the server is doing for this item right now, if anything. */
+	activeStep?: string | null;
+	/** True once the script is approved; the storyboard can run. */
+	scriptApproved?: boolean;
+	/** Why an automated run stopped (waiting for approval, publish not set up...). */
+	automationNote?: string | null;
+	/** True while the item keeps going on its own after each step. */
+	autoRun?: boolean;
+	/** Latest publish through Tebar, with per-account results. */
+	publication?: import("../../../server/publication-view").PublicationView | null;
+	/** Kind of the job queued or running for this item (script, voice, render...). */
+	activeKind?: string | null;
+	/** Voice over takes, newest first. */
+	voiceTakes?: VoiceTake[];
+	/** The take the next render uses. */
+	selectedVoiceTakeId?: string | null;
+	/** The take muxed into the current video, if any. */
+	videoVoiceTakeId?: string | null;
+	/** Cover frame picked from the rendered video, in seconds. */
+	coverTimeSec?: number | null;
+}
+
+export interface VoiceTake {
+	id: string;
+	url: string;
+	voiceName: string | null;
+	voStyleId: string | null;
+	durationSec: number;
+	createdAt: number;
 }
 
 export interface StylePreviewRequest {

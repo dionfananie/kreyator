@@ -12,7 +12,6 @@ let state: State = { id: null, status: "idle", error: null };
 let audio: HTMLAudioElement | null = null;
 let token = 0;
 const listeners = new Set<() => void>();
-const clips = new Map<string, string>();
 
 function set(next: State) {
 	state = next;
@@ -26,16 +25,8 @@ function stop() {
 	set({ id: null, status: "idle", error: null });
 }
 
-async function readError(res: Response) {
-	try {
-		const body = (await res.json()) as { error?: { message?: string } };
-		return body.error?.message ?? `Sample failed (${res.status}).`;
-	} catch {
-		return `Sample failed (${res.status}).`;
-	}
-}
-
-export async function toggleSample(voiceId: string) {
+/** Plays a voice sample from its public ElevenLabs preview URL (or any audio URL). */
+export async function toggleSample(voiceId: string, previewUrl?: string) {
 	if (
 		state.id === voiceId &&
 		state.status !== "error" &&
@@ -49,13 +40,8 @@ export async function toggleSample(voiceId: string) {
 	const mine = ++token;
 	set({ id: voiceId, status: "loading", error: null });
 	try {
-		let url = clips.get(voiceId);
-		if (!url) {
-			const res = await fetch(`/api/voice-sample/${voiceId}`);
-			if (!res.ok) throw new Error(await readError(res));
-			url = URL.createObjectURL(await res.blob());
-			clips.set(voiceId, url);
-		}
+		const url = previewUrl;
+		if (!url) throw new Error("Suara ini tidak punya contoh dari ElevenLabs.");
 		if (mine !== token) return;
 		const el = new Audio(url);
 		el.onended = () => {

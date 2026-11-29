@@ -1,0 +1,14 @@
+{
+  "name": "group-c-render",
+  "version": "0.1.0",
+  "description": "Render a deterministic HTML motion piece to MP4: Chrome exports layers once, Node composites every frame.",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "bin": { "group-c-render": "./cli.mjs" },
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.1.1",
+    "rustwright": "0.3.0"
+  },
+  "license": "MIT"
+}
